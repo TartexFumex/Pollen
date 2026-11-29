@@ -2,12 +2,19 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  checks:
+    name: Types, tests, build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -16,4 +23,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Installer Chromium pour les tests de bout en bout
+        run: npx playwright install --with-deps chromium
       - run: npm run build
+      # Les tests de bout en bout tournent aussi sur les PR, pas seulement au déploiement.
+      - run: npm run test:e2e

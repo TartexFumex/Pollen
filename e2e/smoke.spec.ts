@@ -93,8 +93,13 @@ test('trajet en mode démo : zone rouge, bilan puis historique', async ({ page }
   await expect(page.getByText(/0 trajet enregistré/)).toBeVisible();
 });
 
-test('sans calibrage ni mode démo, Démarrer ouvre d’abord le calibrage', async ({ page }) => {
+test('sans calibrage ni mode démo, Démarrer ouvre d’abord l’installation guidée', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Démarrer le trajet' }).click();
+  await expect(page.getByRole('heading', { name: 'Installation' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Continuer quand même|C’est bon, on roule/ })).toBeVisible();
+  // Le réglage manuel reste accessible sur sa page dédiée.
+  await page.getByRole('button', { name: 'Réglage manuel' }).click();
+  await expect(page.getByRole('heading', { name: 'Réglage manuel' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enregistrer et démarrer' })).toBeVisible();
 });

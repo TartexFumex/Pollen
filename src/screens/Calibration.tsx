@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { detect, hfovFromMeasure, loadDetector, pickLead } from '../lib/detector';
+import { longSideFov, openMainCamera } from '../lib/camera';
 import { DemoSim, fitCanvas } from '../lib/engine';
 import { fmt0, fmt1 } from '../lib/format';
 import type { Calibration as Calib, Settings } from '../lib/types';
@@ -10,11 +11,13 @@ interface Props {
   saveLabel: string;
   onSave: (c: Calib) => void;
   onCancel: () => void;
+  /** Revenir au calibrage automatique. */
+  onAuto: () => void;
 }
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
-export function Calibration({ settings, saveLabel, onSave, onCancel }: Props) {
+export function Calibration({ settings, saveLabel, onSave, onCancel, onAuto }: Props) {
   const [c, setC] = useState<Calib>(settings.calib);
   const [camOk, setCamOk] = useState<boolean | null>(settings.demo ? false : null);
   const [ratio, setRatio] = useState('16 / 9');
@@ -31,10 +34,7 @@ export function Calibration({ settings, saveLabel, onSave, onCancel }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        });
+        stream = (await openMainCamera()).stream;
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -83,7 +83,9 @@ export function Calibration({ settings, saveLabel, onSave, onCancel }: Props) {
       if (!lead) {
         setMeasure('Je ne vois pas de voiture dans l’axe. Recadre et réessaie.');
       } else {
-        const h = clamp(hfovFromMeasure(lead, v.videoWidth, d), 40, 90);
+        const W = v.videoWidth;
+        const H = v.videoHeight;
+        const h = clamp(longSideFov(hfovFromMeasure(lead, W, d), W, H), 40, 95);
         set('hfov', Math.round(h));
         setMeasure(`Champ mesuré : ${fmt0(h)}°. Pense à enregistrer.`);
       }
@@ -103,8 +105,11 @@ export function Calibration({ settings, saveLabel, onSave, onCancel }: Props) {
               <path d="M15 18 9 12l6-6" />
             </svg>
           </button>
-          <h1>Calibrage</h1>
+          <h1>Réglage manuel</h1>
         </div>
+        {settings.calibMode === 'auto' && (
+          <p className="note">Tu es en calibrage automatique. Enregistrer ici passe en réglage manuel : l’horizon et la hauteur ne seront plus mesurés tout seuls.</p>
+        )}
         <p className="note">
           Fixe le téléphone derrière le pare-brise, caméra vers la route. Aligne la ligne pointillée horizontale sur
           l’horizon et la verticale sur le milieu de ta voie.
@@ -146,7 +151,8 @@ export function Calibration({ settings, saveLabel, onSave, onCancel }: Props) {
             <label htmlFor="cal-hfov">
               Champ de la caméra <output>{fmt0(c.hfov)}°</output>
             </label>
-            <input id="cal-hfov" type="range" min={45} max={85} step={1} value={c.hfov} onChange={(e) => set('hfov', +e.target.value)} />
+            <input id="cal-hfov" type="range" min={45} max={95} step={1} value={c.hfov} onChange={(e) => set('hfov', +e.target.value)} />
+            <p className="note">Mesuré sur le grand côté de l’image. Environ 69° pour la caméra principale de la plupart des téléphones.</p>
           </div>
         </div>
 
@@ -170,6 +176,11 @@ export function Calibration({ settings, saveLabel, onSave, onCancel }: Props) {
         <button type="button" className="btn btn-primary" onClick={() => onSave(c)}>
           {saveLabel}
         </button>
+        {settings.calibMode === 'manuel' && (
+          <button type="button" className="link-btn" onClick={onAuto}>
+            Revenir au calibrage automatique
+          </button>
+        )}
       </div>
     </section>
   );

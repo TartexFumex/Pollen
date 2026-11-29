@@ -1,3 +1,4 @@
+import { DEFAULT_LONG_FOV } from './camera';
 import type { Settings, Trip } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -7,7 +8,9 @@ export const DEFAULT_SETTINGS: Settings = {
   beep: true,
   demo: false,
   calibrated: false,
-  calib: { hfov: 65, height: 1.25, horizon: 0.45, lane: 0.5 },
+  calibMode: 'auto',
+  calib: { hfov: DEFAULT_LONG_FOV, height: 1.25, horizon: 0.45, lane: 0.5 },
+  learned: { height: null, lane: null, weight: 0 },
 };
 
 const SETTINGS_KEY = 'pollen.settings';
@@ -17,7 +20,12 @@ export function loadSettings(): Settings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return structuredClone(DEFAULT_SETTINGS);
     const s = JSON.parse(raw) as Partial<Settings>;
-    return { ...DEFAULT_SETTINGS, ...s, calib: { ...DEFAULT_SETTINGS.calib, ...(s.calib ?? {}) } };
+    return {
+      ...DEFAULT_SETTINGS,
+      ...s,
+      calib: { ...DEFAULT_SETTINGS.calib, ...(s.calib ?? {}) },
+      learned: { ...DEFAULT_SETTINGS.learned, ...(s.learned ?? {}) },
+    };
   } catch {
     return structuredClone(DEFAULT_SETTINGS);
   }

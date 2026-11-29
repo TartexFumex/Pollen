@@ -22,6 +22,7 @@ Votre copilote, c'est Pollen, une petite abeille dont l'humeur suit votre distan
 - **Vibration et bip** en zone rouge.
 - **Écran toujours allumé** (Wake Lock).
 - **Historique local** des trajets (IndexedDB).
+- **Installation guidée** : choix automatique de la caméra principale, horizon et niveau à bulle donnés par l'accéléromètre et le gyroscope, puis **auto-calibrage en roulant** (hauteur du téléphone et milieu de la voie appris en suivant les voitures). Un **réglage manuel** reste disponible sur une page dédiée.
 - **Mode démo** sans caméra, pour découvrir l'appli.
 - **PWA installable** qui fonctionne **hors ligne** (le modèle est mis en cache dès la première visite).
 
@@ -30,8 +31,14 @@ Votre copilote, c'est Pollen, une petite abeille dont l'humeur suit votre distan
 1. Sur le téléphone, ouvrez **https://tartexfumex.github.io/Pollen/** (HTTPS obligatoire pour la caméra et le GPS).
 2. Menu du navigateur → **« Ajouter à l'écran d'accueil »**.
 3. Fixez le téléphone sur un support, caméra arrière vers la route.
-4. **Calibrez** (hauteur du téléphone, horizon).
+4. Suivez l'**installation guidée** jusqu'à ce que le niveau soit vert. Pendant les premières minutes, l'appli finit de se régler toute seule.
 5. **Démarrez**, puis ne touchez plus au téléphone.
+
+## Calibrage automatique
+
+- **Horizon** : calculé à partir du vecteur gravité (`deviceorientation` / `devicemotion`) et de la focale, y compris si le téléphone est un peu penché ou en paysage.
+- **Hauteur du téléphone** : pour une voiture posée sur la route, l'écart sous l'horizon divisé par la largeur à l'image vaut hauteur ÷ 1,8 m, quelle que soit la distance ou la focale. La médiane de centaines de mesures donne la hauteur ; l'apprentissage est validé quand les mesures sont cohérentes (écart médian < 12 %) et prises à plusieurs distances. Les tests vérifient une erreur inférieure à 5 % sur des données simulées bruitées.
+- **Champ de la caméra** : 69° sur le grand côté par défaut (caméra principale 24–28 mm équivalent), converti selon l'orientation de l'image. C'est la principale source d'incertitude restante (environ ±5 % sur la distance) ; la mesure avec une voiture garée à distance connue, dans le réglage manuel, la supprime.
 
 ## Technique
 

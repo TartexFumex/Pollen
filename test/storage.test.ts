@@ -13,7 +13,7 @@ describe('réglages', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
     // Une copie : modifier le résultat ne touche pas aux valeurs par défaut.
     loadSettings().calib.hfov = 10;
-    expect(DEFAULT_SETTINGS.calib.hfov).toBe(65);
+    expect(DEFAULT_SETTINGS.calib.hfov).toBe(69); // champ sur le grand côté, caméra principale
   });
 
   it('retrouve les réglages enregistrés', () => {

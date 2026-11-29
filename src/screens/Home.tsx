@@ -1,3 +1,4 @@
+import { InstallCard } from '../components/InstallCard';
 import { Pollen } from '../components/Pollen';
 import { safePct, startOfWeek } from '../lib/format';
 import type { Settings, Trip } from '../lib/types';
@@ -86,6 +87,8 @@ export function Home({ settings, trips, onStart, onCalibrate, onOpenTrip }: Prop
             {settings.calibrated ? 'Refaire' : 'Calibrer'}
           </button>
         </div>
+
+        <InstallCard />
 
         <p className="note">
           La distance est une estimation. Pollen ne remplace pas ta vigilance : garde les yeux sur la route.

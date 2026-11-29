@@ -271,3 +271,10 @@ input[type="text"], input[type="number"] {
 .checks .mark.ok { background: var(--safe); color: var(--bg); }
 .checks .mark.warn { background: var(--warn); color: var(--bg); }
 .link-btn { background: none; border: none; color: var(--accent); font-weight: 600; min-height: 48px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Proposition d'installation (accueil) */
+.install { display: flex; flex-direction: column; gap: 12px; }
+.install-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.btn-quiet { color: var(--muted); border-color: transparent; }
+.install-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.45; }
+.install-steps svg { vertical-align: -3px; margin: 0 4px; color: var(--accent); }

@@ -105,3 +105,30 @@ export async function clearTrips(): Promise<void> {
     }
   }
 }
+
+/** Supprime un seul trajet de l'historique. */
+export async function deleteTrip(id: number): Promise<void> {
+  memory = memory.filter((t) => t.id !== id);
+  const db = await openDb();
+  if (db) {
+    try {
+      await tx(db, 'readwrite', (s) => s.delete(id));
+    } catch {
+      /* rien */
+    }
+  }
+}
+
+/** Remet un trajet supprimé (annulation), avec le même identifiant. */
+export async function restoreTrip(trip: Trip): Promise<void> {
+  const db = await openDb();
+  if (db) {
+    try {
+      await tx(db, 'readwrite', (s) => s.put(trip));
+      return;
+    } catch {
+      /* repli mémoire */
+    }
+  }
+  memory = [...memory.filter((t) => t.id !== trip.id), trip];
+}

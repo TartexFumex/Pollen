@@ -251,6 +251,9 @@ input[type="text"], input[type="number"] {
 .recap-big { font-size: 52px; line-height: 1; }
 .recap-list, .trip-list { display: flex; flex-direction: column; gap: 10px; }
 .recap-done { margin-top: auto; flex-shrink: 0; }
+.recap-delete { display: flex; flex-direction: column; gap: 8px; }
+.toast-undo { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; }
+.toast-undo button { color: var(--bg); text-decoration: underline; font-weight: 700; padding: 8px 10px; min-height: 40px; }
 .trip .split.trip-split { height: 8px; }
 .trip .split.trip-split > span { border-radius: 4px; }
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addTrip, clearTrips, DEFAULT_SETTINGS, listTrips, loadSettings, saveSettings } from '../src/lib/storage';
+import { addTrip, clearTrips, DEFAULT_SETTINGS, deleteTrip, restoreTrip, listTrips, loadSettings, saveSettings } from '../src/lib/storage';
 import type { Trip } from '../src/lib/types';
 
 function trip(start: number): Trip {
@@ -56,5 +56,22 @@ describe('historique des trajets', () => {
     await addTrip(trip(1_000));
     await clearTrips();
     expect(await listTrips()).toEqual([]);
+  });
+
+  it('supprime un seul trajet', async () => {
+    const a = await addTrip(trip(1_000));
+    const b = await addTrip(trip(2_000));
+    await deleteTrip(a.id!);
+    expect(await listTrips()).toEqual([b]);
+  });
+
+  it('remet un trajet supprimé avec le même identifiant', async () => {
+    await addTrip(trip(1_000));
+    const b = await addTrip(trip(2_000));
+    await deleteTrip(b.id!);
+    await restoreTrip(b);
+    const all = await listTrips();
+    expect(all.map((t) => t.start)).toEqual([2_000, 1_000]);
+    expect(all[0]).toEqual(b);
   });
 });

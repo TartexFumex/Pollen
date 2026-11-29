@@ -71,6 +71,18 @@ test('trajet en mode démo : zone rouge, bilan puis historique', async ({ page }
   await expect(page.getByRole('heading', { name: 'Trajets', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pas encore de trajet' })).toHaveCount(0);
 
+  // Supprimer un trajet depuis son bilan, annuler, puis supprimer pour de bon.
+  const tripCard = page.locator('.trip-list .trip');
+  await expect(tripCard).toHaveCount(1);
+  await tripCard.click();
+  await page.getByRole('button', { name: 'Supprimer ce trajet' }).click();
+  await page.getByRole('button', { name: 'Garder' }).click();
+  await page.getByRole('button', { name: 'Supprimer ce trajet' }).click();
+  await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Pas encore de trajet' })).toBeVisible();
+  await page.getByRole('status').getByRole('button', { name: 'Annuler' }).click();
+  await expect(tripCard).toHaveCount(1);
+
   // L'historique se garde au rechargement, puis s'efface depuis les réglages.
   await page.reload();
   await page.getByRole('button', { name: 'Réglages' }).click();

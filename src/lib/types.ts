@@ -48,4 +48,6 @@ export interface Trip {
   gapN: number;
   maxSpeed: number;
   events: CloseCall[];
+  /** Tracé GPS compact, coloré par zone (voir lib/route.ts). Absent sur les anciens trajets. */
+  route?: number[];
 }

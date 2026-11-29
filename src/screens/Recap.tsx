@@ -1,4 +1,5 @@
 import { Pollen } from '../components/Pollen';
+import { RouteMap } from '../components/RouteMap';
 import { fmt0, fmt1, fmtClock, fmtDuration, meanGap, safePct, zoneShares } from '../lib/format';
 import type { Mood } from '../lib/pollenSvg';
 import type { Trip } from '../lib/types';
@@ -69,6 +70,8 @@ export function Recap({ trip, onDone, doneLabel = 'Terminer' }: Props) {
             </>
           )}
         </div>
+
+        <RouteMap route={trip.route} />
 
         <div className="grid3">
           <div className="tile">

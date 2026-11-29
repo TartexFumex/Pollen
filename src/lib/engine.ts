@@ -4,6 +4,7 @@ import { detect, detectorReady, estimateDistance, focalPx, loadDetector, pickLea
 import { AutoCalibrator, blendLearned, type LearnedCalib } from './autocalib';
 import { horizontalFov, openMainCamera } from './camera';
 import { horizonAt, horizonFromDown, screenAngle, TiltSensor, type Horizon } from './sensors';
+import { RouteRecorder, zoneCode } from './route';
 import type { Calibration, Settings, Trip, Zone } from './types';
 import type { Mood } from './pollenSvg';
 import { beep, buzz, hush, say } from './voice';
@@ -70,6 +71,7 @@ export class DriveEngine {
   private sim = new DemoSim();
   private tilt = new TiltSensor();
   private auto = new AutoCalibrator();
+  private route = new RouteRecorder();
   private muted = false;
 
   private speedMs: number | null = null;
@@ -171,7 +173,10 @@ export class DriveEngine {
     this.wakeLock = null;
     hush();
     this.trip.end = Date.now();
-    return { ...this.trip, secs: { ...this.trip.secs }, events: [...this.trip.events] };
+    const trip: Trip = { ...this.trip, secs: { ...this.trip.secs }, events: [...this.trip.events] };
+    const route = this.route.result();
+    if (route) trip.route = route;
+    return trip;
   }
 
   setMuted(m: boolean): void {
@@ -217,6 +222,7 @@ export class DriveEngine {
           if (dt > 0.5) v = haversine(this.lastFix.coords, pos.coords) / dt;
         }
         this.lastFix = pos;
+        this.route.add(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy ?? 0);
         if (v !== null && !Number.isNaN(v)) {
           this.speedMs = Math.max(0, v);
           this.speedAt = performance.now();
@@ -276,6 +282,7 @@ export class DriveEngine {
         if (d) dets = [d];
         this.speedMs = this.sim.speedMs;
         this.speedAt = now;
+        this.route.add(this.sim.lat, this.sim.lon);
       }
 
       if (!this.running) break;
@@ -349,6 +356,7 @@ export class DriveEngine {
     // Bilan
     if (kmh !== null) this.trip.maxSpeed = Math.max(this.trip.maxSpeed, kmh);
     const z = this.zone;
+    this.route.mark(moving ? zoneCode(z) : 0);
     if (moving && (z === 'sur' || z === 'attention' || z === 'danger')) {
       this.trip.secs[z] += dt;
       if (gap !== null) {
@@ -482,6 +490,7 @@ const AUTO_PHASES: Phase[] = [
   { gap: 2.9, kmh: 70, dur: 7 },
   { gap: 2.5, kmh: 0, dur: 6 },
 ];
+const DEMO_ORIGIN = { lat: 45.76, lon: 4.84 };
 const FIXED: Record<Zone, number> = { sur: 2.6, attention: 1.5, danger: 0.7 };
 
 export class DemoSim {
@@ -492,6 +501,16 @@ export class DemoSim {
   private last = 0;
   private travelled = 0;
   private sway = 0;
+  private east = 0;
+  private north = 0;
+
+  /** Position simulée : une route de campagne qui serpente (coordonnées fictives). */
+  get lat(): number {
+    return DEMO_ORIGIN.lat + this.north / 110540;
+  }
+  get lon(): number {
+    return DEMO_ORIGIN.lon + this.east / (111320 * Math.cos((DEMO_ORIGIN.lat * Math.PI) / 180));
+  }
 
   step(now: number): void {
     if (!this.t0) {
@@ -520,6 +539,9 @@ export class DemoSim {
     const targetD = this.speedMs < 2 ? 6 : phase.gap * this.speedMs;
     this.dist += (targetD - this.dist) * Math.min(1, dt * 0.9);
     this.travelled += this.speedMs * dt;
+    const heading = 0.9 * Math.sin(this.travelled / 450) + this.travelled / 1800;
+    this.east += Math.cos(heading) * this.speedMs * dt;
+    this.north += Math.sin(heading) * this.speedMs * dt;
     this.sway = Math.sin(now / 1700) * 0.25;
   }
 

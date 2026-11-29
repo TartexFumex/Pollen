@@ -47,7 +47,12 @@ npm install
 npm run dev       # http://localhost:5173/Pollen/
 npm run build     # génère dist/
 npm run preview   # sert dist/ en local
+npm test          # tests unitaires (Vitest)
+npm run test:e2e  # tests de bout en bout (Playwright, mobile et ordinateur)
 ```
+
+Avant le premier `npm run test:e2e`, installer le navigateur : `npx playwright install chromium`.
+Les tests unitaires (`test/`) couvrent le calcul de distance, le choix de la voiture de devant, le calibrage, la simulation du mode démo, les formats et le stockage. Les tests de bout en bout (`e2e/`) jouent un trajet complet en mode démo dans un vrai navigateur.
 
 La caméra fonctionne sur `localhost`. Pour tester sur un téléphone, `npm run dev -- --host` expose le serveur sur le réseau local, mais la caméra exige HTTPS : préférez le site déployé.
 
@@ -63,12 +68,15 @@ src/components/*.tsx   composants (dont l'abeille Pollen)
 src/lib/*.ts           détection, calcul, stockage IndexedDB, voix,
                        dessin de Pollen, formatage, types
 public/icons/          icônes de l'appli
-.github/workflows/     déploiement (deploy.yml) et CI des PR (ci.yml)
+test/                  tests unitaires (Vitest)
+e2e/                   tests de bout en bout (Playwright)
+.github/workflows/     déploiement (deploy.yml) et CI des PR (ci.yml) :
+                       types, tests unitaires, build, tests de bout en bout
 ```
 
 ## Déploiement
 
-Automatique via **GitHub Actions** à chaque push sur `main` (`.github/workflows/deploy.yml` : build puis publication de `dist/`).
+Automatique via **GitHub Actions** à chaque push sur `main` (`.github/workflows/deploy.yml` : tests, build, tests de bout en bout puis publication de `dist/`).
 
 Une seule fois : **Settings → Pages → Source : « GitHub Actions »**.
 

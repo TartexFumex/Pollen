@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { TabBar } from './components/TabBar';
+import { blendLearned, type LearnedCalib } from './lib/autocalib';
 import { setupOffline } from './lib/offline';
 import type { ScreenName } from './lib/screens';
 import { addTrip, clearTrips, listTrips, loadSettings, saveSettings } from './lib/storage';
@@ -11,6 +12,7 @@ import { Calibration } from './screens/Calibration';
 import { Drive } from './screens/Drive';
 import { Home } from './screens/Home';
 import { Recap } from './screens/Recap';
+import { Setup } from './screens/Setup';
 import { SettingsScreen } from './screens/Settings';
 import { Trips } from './screens/Trips';
 
@@ -20,6 +22,7 @@ export function App() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [recap, setRecap] = useState<{ trip: Trip; back: ScreenName } | null>(null);
   const [calibThenDrive, setCalibThenDrive] = useState(false);
+  const [manualBack, setManualBack] = useState<ScreenName>('setup');
   const [offlineReady, setOfflineReady] = useState(false);
 
   const refresh = useCallback(() => {
@@ -40,7 +43,7 @@ export function App() {
     unlockAudio();
     if (!settings.calibrated && !settings.demo) {
       setCalibThenDrive(true);
-      setScreen('calib');
+      setScreen('setup');
       return;
     }
     setScreen('drive');
@@ -48,16 +51,59 @@ export function App() {
 
   const openCalib = () => {
     setCalibThenDrive(false);
-    setScreen('calib');
+    setScreen('setup');
   };
 
-  const saveCalib = (calib: Calib) => {
-    updateSettings({ ...settings, calib, calibrated: true });
+  const finishCalib = (s: Settings) => {
+    updateSettings(s);
     setScreen(calibThenDrive ? 'drive' : 'home');
     setCalibThenDrive(false);
   };
 
-  const endTrip = async (trip: Trip) => {
+  // Installation guidée : horizon mesuré par les capteurs, le reste s'apprend en roulant.
+  const doneSetup = (horizon: number | null) => {
+    finishCalib({
+      ...settings,
+      calibrated: true,
+      calibMode: 'auto',
+      calib: { ...settings.calib, horizon: horizon ?? settings.calib.horizon },
+    });
+  };
+
+  // Réglage manuel : les valeurs saisies font foi.
+  const saveCalib = (calib: Calib) => {
+    finishCalib({ ...settings, calib, calibrated: true, calibMode: 'manuel' });
+  };
+
+  // Valeurs proposées sur la page de réglage manuel : celles apprises si on était en automatique.
+  const manualStart: Settings =
+    settings.calibMode === 'auto'
+      ? {
+          ...settings,
+          calib: {
+            ...settings.calib,
+            height: settings.learned.height ?? settings.calib.height,
+            lane: settings.learned.lane ?? settings.calib.lane,
+          },
+        }
+      : settings;
+
+  const keepLearned = (learned: LearnedCalib | null) => {
+    if (!learned || learned.samples < 30 || learned.height === null || learned.lane === null) return;
+    const prev = settings.learned;
+    updateSettings({
+      ...settings,
+      learned: {
+        height: blendLearned(prev.height, prev.weight, learned.height, learned.samples),
+        lane: blendLearned(prev.lane, prev.weight, learned.lane, learned.samples),
+        // Plafonné pour que l'appli s'adapte si tu changes de voiture ou de support.
+        weight: Math.min(1500, prev.weight + learned.samples),
+      },
+    });
+  };
+
+  const endTrip = async (trip: Trip, learned: LearnedCalib | null) => {
+    keepLearned(learned);
     const saved = await addTrip(trip);
     const p = safePct(saved);
     if (p !== null && settings.voice) say(`${fmt0(p)} % du trajet en zone sûre.`);
@@ -78,7 +124,7 @@ export function App() {
       {screen === 'home' && (
         <Home settings={settings} trips={trips} onStart={start} onCalibrate={openCalib} onOpenTrip={(t) => openTrip(t, 'home')} />
       )}
-      {screen === 'drive' && <Drive settings={settings} offlineReady={offlineReady} onStop={(t) => void endTrip(t)} />}
+      {screen === 'drive' && <Drive settings={settings} offlineReady={offlineReady} onStop={(t, l) => void endTrip(t, l)} />}
       {screen === 'recap' && recap && <Recap trip={recap.trip} onDone={() => setScreen(recap.back)} />}
       {screen === 'trips' && <Trips trips={trips} onOpen={(t) => openTrip(t, 'trips')} />}
       {screen === 'settings' && (
@@ -86,6 +132,11 @@ export function App() {
           settings={settings}
           onChange={updateSettings}
           onCalibrate={openCalib}
+          onManual={() => {
+            setCalibThenDrive(false);
+            setManualBack('settings');
+            setScreen('calib');
+          }}
           onClearTrips={async () => {
             await clearTrips();
             refresh();
@@ -94,12 +145,28 @@ export function App() {
           tripCount={trips.length}
         />
       )}
+      {screen === 'setup' && (
+        <Setup
+          settings={settings}
+          doneLabel={calibThenDrive ? 'C’est bon, on roule' : 'Enregistrer'}
+          onDone={doneSetup}
+          onManual={() => {
+            setManualBack('setup');
+            setScreen('calib');
+          }}
+          onCancel={() => setScreen('home')}
+        />
+      )}
       {screen === 'calib' && (
         <Calibration
-          settings={settings}
+          settings={manualStart}
           saveLabel={calibThenDrive ? 'Enregistrer et démarrer' : 'Enregistrer'}
           onSave={saveCalib}
-          onCancel={() => setScreen('home')}
+          onCancel={() => setScreen(manualBack)}
+          onAuto={() => {
+            updateSettings({ ...settings, calibMode: 'auto' });
+            setScreen('setup');
+          }}
         />
       )}
       {tabbed && <TabBar current={screen} onNavigate={setScreen} />}

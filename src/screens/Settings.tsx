@@ -6,6 +6,7 @@ interface Props {
   settings: Settings;
   onChange: (s: Settings) => void;
   onCalibrate: () => void;
+  onManual: () => void;
   onClearTrips: () => Promise<void>;
   offlineReady: boolean;
   tripCount: number;
@@ -21,7 +22,7 @@ const TOGGLES: { key: ToggleKey; label: string }[] = [
   { key: 'demo', label: 'Mode démo (sans caméra ni GPS)' },
 ];
 
-export function SettingsScreen({ settings, onChange, onCalibrate, onClearTrips, offlineReady, tripCount }: Props) {
+export function SettingsScreen({ settings, onChange, onCalibrate, onManual, onClearTrips, offlineReady, tripCount }: Props) {
   const [clear, setClear] = useState<ClearState>('idle');
 
   async function confirmClear() {
@@ -72,11 +73,19 @@ export function SettingsScreen({ settings, onChange, onCalibrate, onClearTrips, 
         <div className="card field">
           <span className="lbl">Calibrage</span>
           <p className="note">
-            {settings.calibrated ? 'Caméra calibrée.' : 'Caméra pas encore calibrée.'}{' '}
-            {`Champ ${fmt0(settings.calib.hfov)}° · hauteur ${fmt1(settings.calib.height)} m`}
+            {!settings.calibrated
+              ? 'Caméra pas encore installée.'
+              : settings.calibMode === 'auto'
+                ? settings.learned.height !== null
+                  ? `Automatique. Hauteur apprise ${fmt1(settings.learned.height)} m · champ ${fmt0(settings.calib.hfov)}°.`
+                  : 'Automatique. Hauteur et voie en cours d’apprentissage pendant tes premiers trajets.'
+                : `Manuel. Champ ${fmt0(settings.calib.hfov)}° · hauteur ${fmt1(settings.calib.height)} m.`}
           </p>
           <button type="button" className="btn btn-ghost" onClick={onCalibrate}>
-            Calibrer la caméra
+            Installation guidée
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onManual}>
+            Réglage manuel
           </button>
         </div>
 

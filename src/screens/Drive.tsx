@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pollen } from '../components/Pollen';
+import type { LearnedCalib } from '../lib/autocalib';
 import { DriveEngine, type DemoScenario, type DriveView } from '../lib/engine';
 import { fmt0, fmt1 } from '../lib/format';
 import type { Settings, Trip } from '../lib/types';
@@ -7,7 +8,7 @@ import type { Settings, Trip } from '../lib/types';
 interface Props {
   settings: Settings;
   offlineReady: boolean;
-  onStop: (trip: Trip) => void;
+  onStop: (trip: Trip, learned: LearnedCalib | null) => void;
 }
 
 const ZONE_COLOR = { sur: 'var(--safe)', attention: 'var(--warn)', danger: 'var(--danger)', dodo: 'var(--muted)', wait: 'var(--muted)' };
@@ -50,7 +51,8 @@ export function Drive({ settings, offlineReady, onStop }: Props) {
     const e = engineRef.current;
     if (!e) return;
     engineRef.current = null;
-    onStop(e.stop());
+    const learned = e.learned();
+    onStop(e.stop(), learned);
   };
 
   const toggleMute = () => {
@@ -94,6 +96,12 @@ export function Drive({ settings, offlineReady, onStop }: Props) {
                 Hors ligne
               </span>
             )}
+            {v?.calibProgress != null && (
+              <span className="chip" title="Pollen mesure la hauteur du téléphone et ta voie en suivant les voitures">
+                Réglage auto {fmt0(v.calibProgress * 100)} %
+              </span>
+            )}
+            {v?.roll != null && Math.abs(v.roll) > 5 && <span className="chip chip-warn">Téléphone penché</span>}
             <span className="chip">{demo ? 'Démo' : `${fmt0(v?.fps ?? 0)} img/s`}</span>
           </div>
         </div>

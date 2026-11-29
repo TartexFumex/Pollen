@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TabBar } from './components/TabBar';
 import { blendLearned, type LearnedCalib } from './lib/autocalib';
 import { setupOffline } from './lib/offline';
 import type { ScreenName } from './lib/screens';
-import { addTrip, clearTrips, listTrips, loadSettings, saveSettings } from './lib/storage';
+import { addTrip, clearTrips, deleteTrip, listTrips, restoreTrip, loadSettings, saveSettings } from './lib/storage';
 import type { Calibration as Calib, Settings, Trip } from './lib/types';
 import { say, unlockAudio } from './lib/voice';
 import { fmt0 } from './lib/format';
@@ -24,6 +24,8 @@ export function App() {
   const [calibThenDrive, setCalibThenDrive] = useState(false);
   const [manualBack, setManualBack] = useState<ScreenName>('setup');
   const [offlineReady, setOfflineReady] = useState(false);
+  const [removed, setRemoved] = useState<Trip | null>(null);
+  const removedTimer = useRef<number | undefined>(undefined);
 
   const refresh = useCallback(() => {
     void listTrips().then(setTrips);
@@ -117,6 +119,28 @@ export function App() {
     setScreen('recap');
   };
 
+  const removeTrip = async (trip: Trip, back: ScreenName) => {
+    if (trip.id === undefined) return;
+    await deleteTrip(trip.id);
+    refresh();
+    setRecap(null);
+    setScreen(back);
+    setRemoved(trip);
+    window.clearTimeout(removedTimer.current);
+    removedTimer.current = window.setTimeout(() => setRemoved(null), 6000);
+  };
+
+  const undoRemove = async () => {
+    if (!removed) return;
+    window.clearTimeout(removedTimer.current);
+    const trip = removed;
+    setRemoved(null);
+    await restoreTrip(trip);
+    refresh();
+  };
+
+  useEffect(() => () => window.clearTimeout(removedTimer.current), []);
+
   const tabbed = screen === 'home' || screen === 'trips' || screen === 'settings';
 
   return (
@@ -125,7 +149,9 @@ export function App() {
         <Home settings={settings} trips={trips} onStart={start} onCalibrate={openCalib} onOpenTrip={(t) => openTrip(t, 'home')} />
       )}
       {screen === 'drive' && <Drive settings={settings} offlineReady={offlineReady} onStop={(t, l) => void endTrip(t, l)} />}
-      {screen === 'recap' && recap && <Recap trip={recap.trip} onDone={() => setScreen(recap.back)} />}
+      {screen === 'recap' && recap && (
+        <Recap trip={recap.trip} onDone={() => setScreen(recap.back)} onDelete={() => removeTrip(recap.trip, recap.back)} />
+      )}
       {screen === 'trips' && <Trips trips={trips} onOpen={(t) => openTrip(t, 'trips')} />}
       {screen === 'settings' && (
         <SettingsScreen
@@ -168,6 +194,14 @@ export function App() {
             setScreen('setup');
           }}
         />
+      )}
+      {removed && tabbed && (
+        <div className="toast toast-undo" role="status">
+          <span>Trajet supprimé.</span>
+          <button type="button" onClick={() => void undoRemove()}>
+            Annuler
+          </button>
+        </div>
       )}
       {tabbed && <TabBar current={screen} onNavigate={setScreen} />}
     </div>

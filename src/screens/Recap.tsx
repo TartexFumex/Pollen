@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pollen } from '../components/Pollen';
 import { RouteMap } from '../components/RouteMap';
 import { fmt0, fmt1, fmtClock, fmtDuration, meanGap, safePct, zoneShares } from '../lib/format';
@@ -8,6 +9,8 @@ interface Props {
   trip: Trip;
   onDone: () => void;
   doneLabel?: string;
+  /** Supprime ce trajet de l'historique (après confirmation). */
+  onDelete?: () => Promise<void>;
 }
 
 function pctColor(p: number): string {
@@ -21,7 +24,8 @@ function verdict(p: number | null): { text: string; mood: Mood } {
   return { text: 'On fera mieux au prochain, je compte sur toi.', mood: 'danger' };
 }
 
-export function Recap({ trip, onDone, doneLabel = 'Terminer' }: Props) {
+export function Recap({ trip, onDone, doneLabel = 'Terminer', onDelete }: Props) {
+  const [del, setDel] = useState<'idle' | 'confirm' | 'busy'>('idle');
   const p = safePct(trip);
   const { text, mood } = verdict(p);
   const shares = zoneShares(trip);
@@ -99,6 +103,40 @@ export function Recap({ trip, onDone, doneLabel = 'Terminer' }: Props) {
                 <span className="pill">{`${fmt1(e.min)} s`}</span>
               </div>
             ))}
+          </div>
+        )}
+
+        {onDelete && trip.id !== undefined && (
+          <div className="recap-delete">
+            {del === 'idle' ? (
+              <button type="button" className="btn btn-ghost btn-danger" onClick={() => setDel('confirm')}>
+                Supprimer ce trajet
+              </button>
+            ) : (
+              <>
+                <p className="note">Supprimer ce trajet de l'historique ?</p>
+                <div className="confirm">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-danger"
+                    disabled={del === 'busy'}
+                    onClick={async () => {
+                      setDel('busy');
+                      try {
+                        await onDelete();
+                      } catch {
+                        setDel('idle');
+                      }
+                    }}
+                  >
+                    Supprimer
+                  </button>
+                  <button type="button" className="btn btn-ghost" disabled={del === 'busy'} onClick={() => setDel('idle')}>
+                    Garder
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 

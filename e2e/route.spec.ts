@@ -25,6 +25,9 @@ test('le bilan montre le tracé du trajet, coloré par zone, et le garde dans l�
   const map = page.getByRole('img', { name: /^Tracé du trajet/ });
   await expect(map).toBeVisible();
   await expect(map).toHaveAccessibleName(/en zone sûre.*en zone danger/);
+  // Villes traversées, trouvées hors ligne (le mode démo roule près de Lyon).
+  await expect(map).toHaveAccessibleName(/en passant par Lyon/);
+  await expect(page.getByText(/^Via .*Lyon/)).toBeVisible();
   await expect(map.locator('polyline[data-zone="sur"]').first()).toBeAttached();
   await expect(map.locator('polyline[data-zone="danger"]').first()).toBeAttached();
   await expect(page.getByText(/\d m trop près$/)).toBeVisible();

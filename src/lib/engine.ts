@@ -1,6 +1,9 @@
 /* Moteur de conduite : caméra (ou simulation), détection, GPS, calcul du temps d'écart,
    humeur de Pollen, alertes et bilan du trajet. Indépendant de React. */
 import { detect, detectorReady, estimateDistance, focalPx, loadDetector, pickLead, type Detection } from './detector';
+import { AutoCalibrator, blendLearned, type LearnedCalib } from './autocalib';
+import { horizontalFov, openMainCamera } from './camera';
+import { horizonAt, horizonFromDown, screenAngle, TiltSensor, type Horizon } from './sensors';
 import type { Calibration, Settings, Trip, Zone } from './types';
 import type { Mood } from './pollenSvg';
 import { beep, buzz, hush, say } from './voice';
@@ -22,6 +25,10 @@ export interface DriveView {
   mood: Mood;
   message: string;
   fps: number;
+  /** Avancement de l'auto-calibrage (0 → 1), ou null s'il est terminé ou désactivé. */
+  calibProgress: number | null;
+  /** Roulis du téléphone en degrés, si les capteurs répondent. */
+  roll: number | null;
 }
 
 const MOVING_KMH = 8;
@@ -61,6 +68,8 @@ export class DriveEngine {
   private watchId: number | null = null;
   private wakeLock: WakeLockSentinel | null = null;
   private sim = new DemoSim();
+  private tilt = new TiltSensor();
+  private auto = new AutoCalibrator();
   private muted = false;
 
   private speedMs: number | null = null;
@@ -108,6 +117,8 @@ export class DriveEngine {
       mood: 'sur',
       message: MESSAGES.wait,
       fps: 0,
+      calibProgress: null,
+      roll: null,
     };
   }
 
@@ -140,7 +151,10 @@ export class DriveEngine {
       }
     }
     if (!this.running) return;
-    if (this.mode === 'camera') this.startGps();
+    if (this.mode === 'camera') {
+      this.startGps();
+      this.tilt.start();
+    }
     this.speak(SPOKEN.start, true);
     this.lastTick = performance.now();
     void this.loop();
@@ -149,6 +163,7 @@ export class DriveEngine {
   stop(): Trip {
     this.running = false;
     this.stopCamera();
+    this.tilt.stop();
     if (this.watchId !== null) navigator.geolocation?.clearWatch(this.watchId);
     this.watchId = null;
     document.removeEventListener('visibilitychange', this.onVisibility);
@@ -171,11 +186,7 @@ export class DriveEngine {
   /* ---------- Capteurs ---------- */
 
   private async startCamera(): Promise<void> {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera');
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-    });
+    this.stream = (await openMainCamera()).stream;
     const v = this.els.video;
     v.srcObject = this.stream;
     v.muted = true;
@@ -239,12 +250,14 @@ export class DriveEngine {
       let W = 0;
       let H = 0;
       let calib = this.settings.calib;
+      let horizon: Horizon | null = null;
 
       if (this.mode === 'camera') {
         const v = this.els.video;
         if (v.readyState >= 2 && v.videoWidth > 0) {
           W = v.videoWidth;
           H = v.videoHeight;
+          ({ calib, horizon } = this.liveCalib(W, H));
           try {
             dets = detectorReady() ? await detect(v) : [];
           } catch {
@@ -266,20 +279,47 @@ export class DriveEngine {
       }
 
       if (!this.running) break;
-      if (W > 0) this.process(dets, W, H, calib, performance.now());
+      if (W > 0) this.process(dets, W, H, calib, horizon, performance.now());
       this.frames.push(performance.now());
       while (this.frames.length && this.frames[0] < performance.now() - 2000) this.frames.shift();
       await nextFrame();
     }
   }
 
-  private process(dets: Detection[], W: number, H: number, calib: Calibration, now: number): void {
+  /** Ce que l'auto-calibrage a appris sur ce trajet (null en mode manuel ou démo). */
+  learned(): LearnedCalib | null {
+    if (this.trip.mode !== 'camera' || this.settings.calibMode !== 'auto') return null;
+    return this.auto.result;
+  }
+
+  /** Calibrage à utiliser pour cette image : champ adapté à l'orientation, horizon des capteurs,
+   *  hauteur et voie apprises. */
+  private liveCalib(W: number, H: number): { calib: Calibration; horizon: Horizon | null } {
+    const base = this.settings.calib;
+    const hfov = horizontalFov(base.hfov, W, H);
+    let calib: Calibration = { ...base, hfov };
+    if (this.settings.calibMode !== 'auto') return { calib, horizon: null };
+    const horizon = this.tilt.available ? horizonFromDown(this.tilt.down!, screenAngle(), W, H, focalPx(W, hfov)) : null;
+    const prev = this.settings.learned;
+    const now = this.auto.result;
+    // Les mesures de ce trajet comptent dès qu'elles sont assez nombreuses, mélangées à l'acquis.
+    const w = now.samples >= 30 && now.height !== null ? now.samples : 0;
+    const height = w ? blendLearned(prev.height, prev.weight, now.height!, w) : prev.height ?? base.height;
+    const lane = w && now.lane !== null ? blendLearned(prev.lane, prev.weight, now.lane, w) : prev.lane ?? base.lane;
+    calib = { ...calib, height, lane, horizon: horizon ? horizon.y0 / H : base.horizon };
+    return { calib, horizon };
+  }
+
+  private process(dets: Detection[], W: number, H: number, calib: Calibration, horizon: Horizon | null, now: number): void {
     const dt = Math.min(1, (now - this.lastTick) / 1000);
     this.lastTick = now;
 
     const lead = pickLead(dets, W, H, calib.lane);
     if (lead) {
-      const raw = estimateDistance(lead, W, H, calib);
+      // Horizon à l'abscisse de la voiture (le téléphone peut être un peu penché).
+      const cx = lead.x + lead.w / 2;
+      const c = horizon ? { ...calib, horizon: horizonAt(horizon, cx, W) / H } : calib;
+      const raw = estimateDistance(lead, W, H, c);
       this.distS = this.distS === null || now - this.lastSeen > 1500 ? raw : this.distS + (raw - this.distS) * 0.35;
       this.lastSeen = now;
     } else if (now - this.lastSeen > 1200) {
@@ -292,6 +332,11 @@ export class DriveEngine {
     const moving = kmh !== null && kmh >= MOVING_KMH;
     const hasLead = this.distS !== null;
     const gap = moving && hasLead ? this.distS! / speed! : null;
+
+    // Auto-calibrage : uniquement en roulant franchement, avec un horizon mesuré.
+    if (lead && horizon && kmh !== null && kmh >= 20) {
+      this.auto.add(lead, W, H, horizonAt(horizon, lead.x + lead.w / 2, W), now);
+    }
 
     let target: DriveZone;
     if (kmh === null) target = 'wait';
@@ -325,7 +370,11 @@ export class DriveEngine {
       : z === 'sur' ? (hasLead ? MESSAGES.surLead : MESSAGES.surFree)
       : MESSAGES[z];
     const fps = this.frames.length / 2;
-    this.emit({ speedKmh: kmh, distance: this.distS, gap, hasLead, zone: z, mood, message, fps });
+    const learning = this.mode === 'camera' && this.settings.calibMode === 'auto' && !this.settings.learned.weight;
+    const r = this.auto.result;
+    const calibProgress = learning && !r.converged ? r.progress : null;
+    const roll = horizon ? horizon.roll : null;
+    this.emit({ speedKmh: kmh, distance: this.distS, gap, hasLead, zone: z, mood, message, fps, calibProgress, roll });
   }
 
   private updateZone(target: DriveZone, now: number): void {

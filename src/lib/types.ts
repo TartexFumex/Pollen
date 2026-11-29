@@ -1,7 +1,8 @@
 export type Zone = 'sur' | 'attention' | 'danger';
 
 export interface Calibration {
-  /** Angle de champ horizontal de la caméra, en degrés. */
+  /** Angle de champ de la caméra sur le grand côté de l'image, en degrés
+   *  (converti en champ horizontal selon l'orientation de l'image avant le calcul). */
   hfov: number;
   /** Hauteur du téléphone au-dessus de la route, en mètres. */
   height: number;
@@ -19,7 +20,11 @@ export interface Settings {
   /** Forcer le mode démo (sans caméra ni GPS). */
   demo: boolean;
   calibrated: boolean;
+  /** « auto » : horizon par les capteurs, hauteur et voie apprises en roulant. « manuel » : valeurs de `calib`. */
+  calibMode: 'auto' | 'manuel';
   calib: Calibration;
+  /** Valeurs apprises par l'auto-calibrage, avec le poids (nombre de mesures) accumulé. */
+  learned: { height: number | null; lane: number | null; weight: number };
 }
 
 export interface CloseCall {

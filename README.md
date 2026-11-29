@@ -1,3 +1,79 @@
 # Pollen
 
-Appli web (PWA) qui aide à garder une distance de sécurité avec la voiture de devant, avec la caméra du téléphone et Pollen, l'abeille copilote.
+**Pollen** est une appli web (PWA) qui estime votre **temps de suivi** avec la voiture de devant, uniquement avec la **caméra arrière** et le **GPS** du téléphone. Elle vous aide à respecter la **règle des 2 secondes**.
+
+Votre copilote, c'est Pollen, une petite abeille dont l'humeur suit votre distance :
+
+| Humeur | Temps de suivi |
+| --- | --- |
+| Gentille | 2 s ou plus |
+| Inquiète | entre 1 et 2 s |
+| Dard sorti | moins de 1 s |
+| Endormie | véhicule à l'arrêt |
+
+> **Sécurité** — Pollen donne une **estimation indicative**. Elle ne remplace ni votre vigilance ni votre jugement, et peut se tromper (lumière, pluie, virages, véhicules hors norme…). Installez et réglez le téléphone **avant** de partir, sur un support fixe. **Ne manipulez jamais le téléphone en conduisant.** Respectez le Code de la route.
+
+## Fonctionnalités
+
+- **Détection des véhicules dans le navigateur** avec TensorFlow.js et le modèle COCO-SSD `lite_mobilenet_v2`.
+- **Distance estimée** de deux façons : par la largeur apparente du véhicule (~1,8 m) et par la hauteur du téléphone et la ligne d'horizon.
+- **Vitesse GPS** pour convertir la distance en temps de suivi.
+- **Voix** (Web Speech) pour les annonces.
+- **Vibration et bip** en zone rouge.
+- **Écran toujours allumé** (Wake Lock).
+- **Historique local** des trajets (IndexedDB).
+- **Mode démo** sans caméra, pour découvrir l'appli.
+- **PWA installable** qui fonctionne **hors ligne** (le modèle est mis en cache dès la première visite).
+
+## Utilisation
+
+1. Sur le téléphone, ouvrez **https://tartexfumex.github.io/Pollen/** (HTTPS obligatoire pour la caméra et le GPS).
+2. Menu du navigateur → **« Ajouter à l'écran d'accueil »**.
+3. Fixez le téléphone sur un support, caméra arrière vers la route.
+4. **Calibrez** (hauteur du téléphone, horizon).
+5. **Démarrez**, puis ne touchez plus au téléphone.
+
+## Technique
+
+- **React 19** + **TypeScript**, compilé avec **Vite**
+- **vite-plugin-pwa** (Workbox) : manifeste, service worker, cache hors ligne, mise à jour automatique
+- **TensorFlow.js** + **COCO-SSD** `lite_mobilenet_v2` (paquets npm intégrés au bundle)
+- API du navigateur : **Web Speech**, **Geolocation**, **Wake Lock**, **IndexedDB**
+
+## Développement
+
+```sh
+npm install
+npm run dev       # http://localhost:5173/Pollen/
+npm run build     # génère dist/
+npm run preview   # sert dist/ en local
+```
+
+La caméra fonctionne sur `localhost`. Pour tester sur un téléphone, `npm run dev -- --host` expose le serveur sur le réseau local, mais la caméra exige HTTPS : préférez le site déployé.
+
+## Fichiers
+
+```
+index.html             point d'entrée Vite
+vite.config.ts         config Vite + PWA (base /Pollen/, cache Workbox)
+src/main.tsx           démarrage React
+src/App.tsx            application et navigation entre écrans
+src/screens/*.tsx      écrans
+src/components/*.tsx   composants (dont l'abeille Pollen)
+src/lib/*.ts           détection, calcul, stockage IndexedDB, voix,
+                       dessin de Pollen, formatage, types
+public/icons/          icônes de l'appli
+.github/workflows/     déploiement (deploy.yml) et CI des PR (ci.yml)
+```
+
+## Déploiement
+
+Automatique via **GitHub Actions** à chaque push sur `main` (`.github/workflows/deploy.yml` : build puis publication de `dist/`).
+
+Une seule fois : **Settings → Pages → Source : « GitHub Actions »**.
+
+Le service worker est régénéré à chaque build et se met à jour tout seul (`registerType: 'autoUpdate'`).
+
+## Vie privée
+
+Rien n'est envoyé : les images de la caméra, la position GPS et l'historique **restent sur le téléphone**. Les seuls téléchargements sont l'appli elle-même (TensorFlow.js compris) et les poids du modèle de détection.

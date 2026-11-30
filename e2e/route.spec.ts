@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(/storage\.googleapis\.com|tfhub\.dev|kaggle\.com/, (r) => r.abort());
 });
 
-test('le bilan montre le tracé du trajet, coloré par zone, et le garde dans l’historique', async ({ page }) => {
+test('the summary shows the trip route, colored by zone, and keeps it in the history', async ({ page }) => {
   await page.goto('./');
   const tabs = page.getByRole('navigation', { name: 'Navigation principale' });
   await tabs.getByRole('button', { name: 'Réglages' }).click();
@@ -25,14 +25,14 @@ test('le bilan montre le tracé du trajet, coloré par zone, et le garde dans l�
   const map = page.getByRole('img', { name: /^Tracé du trajet/ });
   await expect(map).toBeVisible();
   await expect(map).toHaveAccessibleName(/en zone sûre.*en zone danger/);
-  // Villes traversées, trouvées hors ligne (le mode démo roule près de Lyon).
+  // Towns passed through, found offline (demo mode drives near Lyon).
   await expect(map).toHaveAccessibleName(/en passant par Lyon/);
   await expect(page.getByText(/^Via .*Lyon/)).toBeVisible();
   await expect(map.locator('polyline[data-zone="sur"]').first()).toBeAttached();
   await expect(map.locator('polyline[data-zone="danger"]').first()).toBeAttached();
   await expect(page.getByText(/\d m trop près$/)).toBeVisible();
 
-  // Même tracé en rouvrant le trajet depuis l'historique, après rechargement.
+  // Same route when reopening the trip from the history, after a reload.
   const name = await map.getAttribute('aria-label');
   await page.getByRole('button', { name: 'Terminer' }).click();
   await page.reload();

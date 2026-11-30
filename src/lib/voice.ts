@@ -1,29 +1,32 @@
-/* Voix de Pollen (Web Speech API), bip et vibration. */
+/* Pollen's voice (Web Speech API), beep and vibration. */
+import { lang } from '../i18n';
 
-let frVoice: SpeechSynthesisVoice | null = null;
+const SPEECH_LANG = { fr: 'fr-FR', en: 'en-US' } as const;
 
-function pickVoice() {
-  if (!('speechSynthesis' in window)) return;
+/** A voice for the interface language, local voices first. */
+function pickVoice(): SpeechSynthesisVoice | null {
   const voices = speechSynthesis.getVoices();
-  frVoice = voices.find((v) => v.lang === 'fr-FR' && v.localService) ?? voices.find((v) => v.lang.startsWith('fr')) ?? null;
-}
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  pickVoice();
-  speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
+  const full = SPEECH_LANG[lang];
+  return (
+    voices.find((v) => v.lang === full && v.localService) ??
+    voices.find((v) => v.lang.replace('_', '-').startsWith(lang)) ??
+    null
+  );
 }
 
-/** Phrases courtes (moins de 6 mots) pour ne pas distraire. */
+/** Short phrases (fewer than 6 words) so as not to distract the driver. */
 export function say(text: string): void {
   if (!('speechSynthesis' in window)) return;
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'fr-FR';
-    if (frVoice) u.voice = frVoice;
+    u.lang = SPEECH_LANG[lang];
+    const voice = pickVoice();
+    if (voice) u.voice = voice;
     u.rate = 1.05;
     speechSynthesis.speak(u);
   } catch {
-    /* synthèse indisponible */
+    /* speech synthesis unavailable */
   }
 }
 
@@ -31,13 +34,13 @@ export function hush(): void {
   try {
     speechSynthesis.cancel();
   } catch {
-    /* rien */
+    /* nothing to do */
   }
 }
 
 let audio: AudioContext | null = null;
 
-/** À appeler depuis un geste (bouton Démarrer) pour autoriser le son. */
+/** Call from a user gesture (the Start button) to allow sound. */
 export function unlockAudio(): void {
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -69,6 +72,6 @@ export function buzz(): void {
   try {
     navigator.vibrate?.([200, 100, 200]);
   } catch {
-    /* rien */
+    /* nothing to do */
   }
 }

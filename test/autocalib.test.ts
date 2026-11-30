@@ -4,10 +4,10 @@ import type { Detection } from '../src/lib/detector';
 
 const W = 720;
 const H = 1280;
-/** Focale (px) pour un champ horizontal de 45°. */
+/** Focal length (px) for a 45° horizontal field of view. */
 const F = W / 2 / Math.tan((45 / 2) * (Math.PI / 180));
 
-/** Générateur pseudo-aléatoire reproductible (mulberry32). */
+/** Reproducible pseudo-random generator (mulberry32). */
 function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
@@ -24,11 +24,11 @@ interface Scene {
   horizon: number;
   lane: number;
   seed: number;
-  /** Distance fixe (m) ; sinon tirée entre 8 et 60 m. */
+  /** Fixed distance (m); otherwise drawn between 8 and 60 m. */
   distance?: number;
 }
 
-/** Voiture suivie, vue de dos, posée sur la route à la distance Z. */
+/** Followed car, seen from behind, on the road at distance Z. */
 function makeCar(s: Scene, r: () => number): Detection {
   const Z = s.distance ?? 8 + r() * 52;
   const L = 1.7 + r() * 0.2;
@@ -49,17 +49,17 @@ function run(s: Scene, n: number) {
   return { cal, accepted };
 }
 
-/** Une voiture valide, à 20 m, au centre. */
+/** A valid car, 20 m away, centered. */
 function car(over: Partial<Detection> = {}): Detection {
   const w = (F * 1.8) / 20;
   const below = (F * 1.3) / 20;
   return { cls: 'car', x: W / 2 - w / 2, y: 600 + below - 0.8 * w, w, h: 0.8 * w, score: 0.9, ...over };
 }
 
-describe('AutoCalibrator — données synthétiques', () => {
+describe('AutoCalibrator — synthetic data', () => {
   for (const height of [1.15, 1.45]) {
     for (const horizon of [560, 700]) {
-      it(`retrouve une hauteur de ${height} m (horizon à ${horizon} px) et la voie en ~150 mesures`, () => {
+      it(`recovers a ${height} m height (horizon at ${horizon} px) and the lane in ~150 samples`, () => {
         const scene: Scene = { height, horizon, lane: 0.52, seed: Math.round(height * 1000 + horizon) };
         const { cal, accepted } = run(scene, 150);
         expect(accepted).toBeGreaterThan(130);
@@ -73,7 +73,7 @@ describe('AutoCalibrator — données synthétiques', () => {
     }
   }
 
-  it('reste précis sur plusieurs tirages', () => {
+  it('stays accurate across several seeds', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const { cal } = run({ height: 1.3, horizon: 620, lane: 0.52, seed }, 150);
       const res = cal.result;
@@ -83,17 +83,17 @@ describe('AutoCalibrator — données synthétiques', () => {
     }
   });
 
-  it('ne converge pas si toutes les voitures sont à la même distance', () => {
+  it('does not converge if all cars are at the same distance', () => {
     const { cal, accepted } = run({ height: 1.3, horizon: 620, lane: 0.52, seed: 7, distance: 20 }, 200);
     expect(accepted).toBe(200);
     const res = cal.result;
     expect(res.converged).toBe(false);
     expect(res.progress).toBeLessThan(1);
-    // La hauteur est quand même estimée, mais l'apprentissage n'est pas validé.
+    // The height is still estimated, but learning is not validated.
     expect(res.height).not.toBeNull();
   });
 
-  it('ne converge pas avant le nombre minimal de mesures', () => {
+  it('does not converge before the minimum number of samples', () => {
     const { cal } = run({ height: 1.3, horizon: 620, lane: 0.52, seed: 3 }, 40);
     const res = cal.result;
     expect(res.converged).toBe(false);
@@ -101,14 +101,14 @@ describe('AutoCalibrator — données synthétiques', () => {
     expect(res.progress).toBeLessThan(1);
   });
 
-  it('garde une fenêtre glissante de 800 mesures au plus', () => {
+  it('keeps a sliding window of at most 800 samples', () => {
     const { cal } = run({ height: 1.3, horizon: 620, lane: 0.52, seed: 11 }, 900);
     expect(cal.result.samples).toBeLessThanOrEqual(800);
   });
 });
 
-describe('AutoCalibrator — filtrage des détections', () => {
-  it('accepte une voiture normale et en déduit h = below / w · 1,8', () => {
+describe('AutoCalibrator — detection filtering', () => {
+  it('accepts a normal car and derives h = below / w · 1.8', () => {
     const cal = new AutoCalibrator();
     const d = car();
     expect(cal.add(d, W, H, 600, 0)).toBe(true);
@@ -120,7 +120,7 @@ describe('AutoCalibrator — filtrage des détections', () => {
     expect(res.lane).toBeCloseTo(0.5, 9);
   });
 
-  it('refuse les camions, bus et motos', () => {
+  it('rejects trucks, buses and motorcycles', () => {
     const cal = new AutoCalibrator();
     expect(cal.add(car({ cls: 'truck' }), W, H, 600, 0)).toBe(false);
     expect(cal.add(car({ cls: 'bus' }), W, H, 600, 1000)).toBe(false);
@@ -128,7 +128,7 @@ describe('AutoCalibrator — filtrage des détections', () => {
     expect(cal.result.samples).toBe(0);
   });
 
-  it('refuse les voitures coupées par le bord de l’image', () => {
+  it('rejects cars cut off by the image edge', () => {
     const cal = new AutoCalibrator();
     const d = car();
     expect(cal.add({ ...d, x: 0 }, W, H, 600, 0)).toBe(false);
@@ -136,7 +136,7 @@ describe('AutoCalibrator — filtrage des détections', () => {
     expect(cal.add({ ...d, y: H - d.h }, W, H, H - 400, 2000)).toBe(false);
   });
 
-  it('refuse les voitures trop petites (trop loin) ou trop grandes (trop près)', () => {
+  it('rejects cars too small (too far) or too large (too close)', () => {
     const cal = new AutoCalibrator();
     const tiny = 0.03 * W;
     expect(cal.add(car({ w: tiny, h: 0.8 * tiny, x: 300, y: 620 }), W, H, 600, 0)).toBe(false);
@@ -144,22 +144,22 @@ describe('AutoCalibrator — filtrage des détections', () => {
     expect(cal.add(car({ w: huge, h: 0.8 * huge, x: 100, y: 700 }), W, H, 300, 1000)).toBe(false);
   });
 
-  it('refuse une boîte qui n’a pas les proportions d’une voiture vue de dos', () => {
+  it('rejects a box without the proportions of a car seen from behind', () => {
     const cal = new AutoCalibrator();
     const d = car();
     expect(cal.add({ ...d, h: 0.3 * d.w, y: d.y + d.h - 0.3 * d.w }, W, H, 600, 0)).toBe(false);
     expect(cal.add({ ...d, h: 1.5 * d.w, y: d.y + d.h - 1.5 * d.w }, W, H, 600, 1000)).toBe(false);
   });
 
-  it('refuse une voiture au-dessus de l’horizon ou une hauteur aberrante', () => {
+  it('rejects a car above the horizon or an implausible height', () => {
     const cal = new AutoCalibrator();
     const d = car();
-    expect(cal.add(d, W, H, d.y + d.h + 10, 0)).toBe(false); // bas de la voiture au-dessus de l'horizon
-    expect(cal.add(d, W, H, d.y + d.h - 0.2 * d.w, 1000)).toBe(false); // h ≈ 0,36 m
-    expect(cal.add(d, W, H, d.y + d.h - 1.5 * d.w, 2000)).toBe(false); // h ≈ 2,7 m
+    expect(cal.add(d, W, H, d.y + d.h + 10, 0)).toBe(false); // bottom of the car above the horizon
+    expect(cal.add(d, W, H, d.y + d.h - 0.2 * d.w, 1000)).toBe(false); // h ≈ 0.36 m
+    expect(cal.add(d, W, H, d.y + d.h - 1.5 * d.w, 2000)).toBe(false); // h ≈ 2.7 m
   });
 
-  it('refuse les mesures trop rapprochées (moins de 150 ms)', () => {
+  it('rejects samples too close together (under 150 ms)', () => {
     const cal = new AutoCalibrator();
     expect(cal.add(car(), W, H, 600, 1000)).toBe(true);
     expect(cal.add(car(), W, H, 600, 1100)).toBe(false);
@@ -168,14 +168,14 @@ describe('AutoCalibrator — filtrage des détections', () => {
     expect(cal.result.samples).toBe(2);
   });
 
-  it('une détection refusée ne repousse pas la mesure suivante', () => {
+  it('a rejected detection does not delay the next sample', () => {
     const cal = new AutoCalibrator();
     expect(cal.add(car(), W, H, 600, 0)).toBe(true);
     expect(cal.add(car({ cls: 'truck' }), W, H, 600, 200)).toBe(false);
     expect(cal.add(car(), W, H, 600, 250)).toBe(true);
   });
 
-  it('avant 10 mesures, ni hauteur ni voie', () => {
+  it('before 10 samples, neither height nor lane', () => {
     const cal = new AutoCalibrator();
     expect(cal.result).toEqual({ height: null, lane: null, progress: 0, converged: false, samples: 0 });
     for (let i = 0; i < 9; i++) cal.add(car(), W, H, 600, i * 200);
@@ -190,18 +190,18 @@ describe('AutoCalibrator — filtrage des détections', () => {
 });
 
 describe('blendLearned', () => {
-  it('sans valeur connue, prend la nouvelle', () => {
+  it('with no known value, takes the new one', () => {
     expect(blendLearned(null, 5, 1.4, 1)).toBe(1.4);
     expect(blendLearned(1.2, 0, 1.4, 1)).toBe(1.4);
   });
 
-  it('fait une moyenne pondérée', () => {
+  it('computes a weighted average', () => {
     expect(blendLearned(1.2, 3, 1.6, 1)).toBeCloseTo(1.3, 12);
     expect(blendLearned(1.2, 1, 1.6, 1)).toBeCloseTo(1.4, 12);
     expect(blendLearned(1.2, 1, 1.6, 3)).toBeCloseTo(1.5, 12);
   });
 
-  it('reste entre les deux valeurs', () => {
+  it('stays between the two values', () => {
     const v = blendLearned(1.1, 7, 1.5, 2);
     expect(v).toBeGreaterThan(1.1);
     expect(v).toBeLessThan(1.5);

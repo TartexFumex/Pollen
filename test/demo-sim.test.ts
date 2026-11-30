@@ -7,7 +7,7 @@ const CALIB: Calibration = { hfov: 65, height: 1.25, horizon: 0.42, lane: 0.5 };
 const W = 1280;
 const H = 720;
 
-/** Fait rouler la simulation pendant `secs` secondes, par pas de 50 ms. */
+/** Runs the simulation for `secs` seconds, in 50 ms steps. */
 function run(sim: DemoSim, secs: number, from = 1000): number {
   let now = from;
   for (let i = 0; i < secs * 20; i++) {
@@ -17,12 +17,12 @@ function run(sim: DemoSim, secs: number, from = 1000): number {
   return now;
 }
 
-describe('simulation du mode démo', () => {
+describe('demo mode simulation', () => {
   it.each([
     ['sur', 2.6],
     ['attention', 1.5],
     ['danger', 0.7],
-  ] as const)('tient le temps d’écart du scénario « %s »', (scenario, gap) => {
+  ] as const)('holds the time gap of the "%s" scenario', (scenario, gap) => {
     const sim = new DemoSim();
     sim.scenario = scenario;
     run(sim, 30);
@@ -30,19 +30,19 @@ describe('simulation du mode démo', () => {
     expect(sim.dist / sim.speedMs).toBeCloseTo(gap, 1);
   });
 
-  it('la voiture dessinée est vue par le détecteur à la bonne distance', () => {
+  it('the drawn car is seen by the detector at the right distance', () => {
     const sim = new DemoSim();
     sim.scenario = 'attention';
     run(sim, 30);
     const d = sim.detection(W, H, CALIB);
     expect(d).not.toBeNull();
-    // Bruit de ±1 % sur la taille de la boîte.
+    // ±1% noise on the box size.
     expect(Math.abs(estimateDistance(d!, W, H, CALIB) - sim.dist) / sim.dist).toBeLessThan(0.02);
   });
 
-  it('le scénario automatique finit par un arrêt', () => {
+  it('the automatic scenario ends with a stop', () => {
     const sim = new DemoSim();
-    // Phases : 8 + 7 + 6 + 5 + 5 + 7 s, puis 6 s à l’arrêt.
+    // Phases: 8 + 7 + 6 + 5 + 5 + 7 s, then 6 s stopped.
     run(sim, 43);
     expect(sim.speedMs).toBeLessThan(2);
   });

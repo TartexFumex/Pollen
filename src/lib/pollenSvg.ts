@@ -1,21 +1,18 @@
-/* Pollen, la mascotte abeille : dessin SVG selon l'humeur. */
+/* Pollen, the bee mascot: SVG drawing for each mood. */
+import { t } from '../i18n';
+
 export type Mood = 'sur' | 'attention' | 'danger' | 'dodo';
 
 
   const INK = '#0F0F0F';
-  const LABELS: Record<Mood, string> = {
-    sur: 'Pollen sourit',
-    attention: 'Pollen s’inquiète',
-    danger: 'Pollen sort son dard',
-    dodo: 'Pollen fait une sieste'
-  };
+  const MOODS: Mood[] = ['sur', 'attention', 'danger', 'dodo'];
 
   function stroke(d: string): string {
     return '<path d="' + d + '" stroke="' + INK + '" stroke-width="3" fill="none" stroke-linecap="round"/>';
   }
 
-  // Contour ambre : l'encre #0F0F0F du dessin est invisible sur le fond
-  // #0F0F0F de l'appli (antennes, dard), on les cerne donc d'ambre.
+  // Amber outline: the drawing's #0F0F0F ink is invisible on the app's #0F0F0F
+  // background (antennae, stinger), so they get an amber outline.
   const HALO = '#F5B700';
   function antenna(d: string, tip: number[]): string {
     return '<g class="ant">' +
@@ -25,7 +22,7 @@ export type Mood = 'sur' | 'attention' | 'danger' | 'dodo';
   }
 
   function norm(mood: string): Mood {
-    return Object.prototype.hasOwnProperty.call(LABELS, mood) ? (mood as Mood) : 'sur';
+    return (MOODS as string[]).includes(mood) ? (mood as Mood) : 'sur';
   }
 
   export function pollenSvg(input: string): string {
@@ -53,7 +50,7 @@ export type Mood = 'sur' | 'attention' | 'danger' | 'dodo';
       : warn ? 'M41 87 Q45.5 83 50 87 Q54.5 91 59 87'
       : 'M41 91 Q50 81 59 91';
 
-    let s = '<svg viewBox="0 0 180 140" role="img" aria-label="' + LABELS[mood] + '" xmlns="http://www.w3.org/2000/svg">';
+    let s = '<svg viewBox="0 0 180 140" role="img" aria-label="' + t.pollen[mood] + '" xmlns="http://www.w3.org/2000/svg">';
 
     if (dodo) {
       s += '<g class="zzz" fill="#9A9A9F" font-family="system-ui, -apple-system, sans-serif" font-weight="700">' +
@@ -102,5 +99,5 @@ export type Mood = 'sur' | 'attention' | 'danger' | 'dodo';
   }
 
 export function pollenLabel(mood: string): string {
-  return LABELS[norm(mood)];
+  return t.pollen[norm(mood)];
 }

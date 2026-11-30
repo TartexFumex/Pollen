@@ -1,22 +1,23 @@
-/* Tracé GPS du trajet, coloré par zone de distance de sécurité.
+/* GPS route of the trip, colored by safe-distance zone.
 
-   Stockage compact : un seul tableau plat de nombres entiers
+   Compact storage: a single flat array of integers
    [lat·1e5, lon·1e5, code, lat·1e5, lon·1e5, code, …]
-   (1e-5 degré ≈ 1 m, largement assez pour une carte).
-   Le code d'un point décrit le tronçon qui y arrive : c'est la pire zone vue
-   depuis le point précédent, pour qu'un court passage en rouge reste visible.
-   Un point est gardé tous les MIN_STEP mètres au plus, et le tracé est
-   ramené à MAX_POINTS points au maximum (≈ 50 Ko pour un très long trajet). */
+   (1e-5 degree ≈ 1 m, plenty for a map).
+   A point's code describes the segment leading to it: the worst zone seen
+   since the previous point, so that a short stretch in the red stays visible.
+   At most one point is kept every MIN_STEP meters, and the route is
+   reduced to MAX_POINTS points at most (≈ 50 KB for a very long trip). */
+import { locale } from '../i18n';
 import type { Zone } from './types';
 
-/** 0 : à l'arrêt ou sans signal, 1 : sûr, 2 : attention, 3 : danger (ordre de gravité). */
+/** 0: stopped or no signal, 1: safe, 2: caution, 3: danger (in order of severity). */
 export type RouteCode = 0 | 1 | 2 | 3;
 export type RouteZone = Zone | 'arret';
 
 export const ROUTE_ZONES: RouteZone[] = ['arret', 'sur', 'attention', 'danger'];
 export const MIN_STEP = 15;
 export const MAX_POINTS = 2000;
-/** Précision GPS au-delà de laquelle un point est ignoré, en mètres. */
+/** GPS accuracy beyond which a point is ignored, in meters. */
 export const MAX_ACCURACY = 50;
 
 export interface RoutePoint {
@@ -29,7 +30,7 @@ export function zoneCode(z: string): RouteCode {
   return z === 'danger' ? 3 : z === 'attention' ? 2 : z === 'sur' ? 1 : 0;
 }
 
-/** Distance en mètres entre deux positions (formule de haversine). */
+/** Distance in meters between two positions (haversine formula). */
 export function distanceM(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371000;
   const toRad = (x: number) => (x * Math.PI) / 180;
@@ -48,7 +49,7 @@ export function decodeRoute(route: number[] | undefined): RoutePoint[] {
   return pts;
 }
 
-/** Enregistre le tracé pendant le trajet. */
+/** Records the route during the trip. */
 export class RouteRecorder {
   private data: number[] = [];
   private lastLat = 0;
@@ -61,12 +62,12 @@ export class RouteRecorder {
     return this.data.length / 3;
   }
 
-  /** Zone en cours, appelée à chaque image : on retient la pire depuis le dernier point. */
+  /** Current zone, called on every frame: keeps the worst one since the last point. */
   mark(code: RouteCode): void {
     if (code > this.worst) this.worst = code;
   }
 
-  /** Nouvelle position GPS. Renvoie true si le point a été gardé. */
+  /** New GPS position. Returns true if the point was kept. */
   add(lat: number, lon: number, accuracy = 0): boolean {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || accuracy > MAX_ACCURACY) return false;
     if (this.length > 0 && distanceM(this.lastLat, this.lastLon, lat, lon) < MIN_STEP) return false;
@@ -78,7 +79,7 @@ export class RouteRecorder {
     return true;
   }
 
-  /** Garde un point sur deux ; le tronçon fusionné prend la pire des deux zones. */
+  /** Keeps every other point; the merged segment takes the worse of the two zones. */
   private halve(): void {
     const d = this.data;
     const n = this.length;
@@ -86,18 +87,18 @@ export class RouteRecorder {
     for (let i = 2; i < n; i += 2) {
       out.push(d[i * 3], d[i * 3 + 1], Math.max(d[i * 3 + 2], d[i * 3 - 1]));
     }
-    // Toujours garder l'arrivée.
+    // Always keep the finish.
     if ((n - 1) % 2 === 1) out.push(d[(n - 1) * 3], d[(n - 1) * 3 + 1], d[(n - 1) * 3 + 2]);
     this.data = out;
   }
 
-  /** Le tracé à enregistrer avec le trajet, ou undefined s'il n'y a pas de quoi dessiner. */
+  /** The route to save with the trip, or undefined if there is nothing to draw. */
   result(): number[] | undefined {
     return this.length >= 2 ? [...this.data] : undefined;
   }
 }
 
-/** Longueur totale et par zone, en mètres. */
+/** Total length and length per zone, in meters. */
 export function routeStats(pts: RoutePoint[]): { total: number; byZone: Record<RouteZone, number> } {
   const byZone: Record<RouteZone, number> = { arret: 0, sur: 0, attention: 0, danger: 0 };
   let total = 0;
@@ -111,7 +112,7 @@ export function routeStats(pts: RoutePoint[]): { total: number; byZone: Record<R
 
 export interface RouteRun {
   zone: RouteZone;
-  /** Points SVG « x,y x,y … ». */
+  /** SVG points "x,y x,y …". */
   points: string;
 }
 
@@ -121,18 +122,18 @@ export interface RouteLayout {
   runs: RouteRun[];
   start: { x: number; y: number };
   end: { x: number; y: number };
-  /** Barre d'échelle : longueur en mètres et en unités SVG. */
+  /** Scale bar: length in meters and in SVG units. */
   scale: { meters: number; px: number };
-  /** Position SVG d'un lieu quelconque, dans le même repère que le tracé. */
+  /** SVG position of any place, in the same frame as the route. */
   project: (lat: number, lon: number) => { x: number; y: number };
 }
 
 const NICE = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000];
 
-/** Projette le tracé dans un cadre width × height (projection équirectangulaire, nord en haut),
- *  et le découpe en tronçons de même zone. */
+/** Projects the route into a width × height frame (equirectangular projection, north up)
+ *  and splits it into runs of the same zone. */
 export function layoutRoute(pts: RoutePoint[], width = 340, height = 220, pad = 22): RouteLayout | null {
-  // Bande libre en bas pour la barre d'échelle.
+  // Free strip at the bottom for the scale bar.
   const padBottom = pad + 14;
   if (pts.length < 2) return null;
   const lat0 = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
@@ -144,7 +145,7 @@ export function layoutRoute(pts: RoutePoint[], width = 340, height = 220, pad = 
   const minY = Math.min(...ys);
   const spanX = Math.max(...xs) - minX;
   const spanY = Math.max(...ys) - minY;
-  // Au moins 200 m de large, pour ne pas zoomer à l'excès sur un trajet minuscule.
+  // At least 200 m wide, so a tiny trip is not zoomed in too far.
   const span = Math.max(spanX / (width - 2 * pad), spanY / (height - pad - padBottom), 200 / (width - 2 * pad));
   const s = 1 / span;
   const ox = (width - spanX * s) / 2;
@@ -174,9 +175,9 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-/** « 450 m », « 12,4 km », « 120 km » */
+/** "450 m", "12,4 km" (French) or "12.4 km" (English), "120 km" */
 export function fmtDistance(m: number): string {
   if (m < 1000) return `${Math.round(m / 10) * 10} m`;
   const km = m / 1000;
-  return km < 100 ? `${km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km` : `${Math.round(km)} km`;
+  return km < 100 ? `${km.toLocaleString(locale(), { maximumFractionDigits: 1 })} km` : `${Math.round(km)} km`;
 }

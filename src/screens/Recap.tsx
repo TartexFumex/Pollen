@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pollen } from '../components/Pollen';
 import { RouteMap } from '../components/RouteMap';
+import { t } from '../i18n';
 import { fmt0, fmt1, fmtClock, fmtDuration, meanGap, safePct, zoneShares } from '../lib/format';
 import type { Mood } from '../lib/pollenSvg';
 import type { Trip } from '../lib/types';
@@ -9,7 +10,7 @@ interface Props {
   trip: Trip;
   onDone: () => void;
   doneLabel?: string;
-  /** Supprime ce trajet de l'historique (après confirmation). */
+  /** Deletes this trip from the history (after confirmation). */
   onDelete?: () => Promise<void>;
 }
 
@@ -18,13 +19,13 @@ function pctColor(p: number): string {
 }
 
 function verdict(p: number | null): { text: string; mood: Mood } {
-  if (p === null) return { text: 'Trajet trop court pour un bilan, on se rattrape au prochain.', mood: 'sur' };
-  if (p >= 85) return { text: 'Bravo ! Presque tout le trajet en zone sûre.', mood: 'sur' };
-  if (p >= 60) return { text: "Pas mal ! Garde un peu plus d'écart et c'est parfait.", mood: 'attention' };
-  return { text: 'On fera mieux au prochain, je compte sur toi.', mood: 'danger' };
+  if (p === null) return { text: t.recap.tooShort, mood: 'sur' };
+  if (p >= 85) return { text: t.recap.great, mood: 'sur' };
+  if (p >= 60) return { text: t.recap.good, mood: 'attention' };
+  return { text: t.recap.bad, mood: 'danger' };
 }
 
-export function Recap({ trip, onDone, doneLabel = 'Terminer', onDelete }: Props) {
+export function Recap({ trip, onDone, doneLabel = t.recap.done, onDelete }: Props) {
   const [del, setDel] = useState<'idle' | 'confirm' | 'busy'>('idle');
   const p = safePct(trip);
   const { text, mood } = verdict(p);
@@ -37,15 +38,15 @@ export function Recap({ trip, onDone, doneLabel = 'Terminer', onDelete }: Props)
     <section className="screen">
       <div className="scroll">
         <div className="head">
-          <button type="button" className="icon-btn" onClick={onDone} aria-label="Retour">
+          <button type="button" className="icon-btn" onClick={onDone} aria-label={t.common.back}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18 9 12l6-6" />
             </svg>
           </button>
-          <h1>Trajet terminé</h1>
+          <h1>{t.recap.title}</h1>
         </div>
 
-        {trip.mode === 'demo' && <p className="note">Trajet de démonstration (simulé).</p>}
+        {trip.mode === 'demo' && <p className="note">{t.recap.demoNote}</p>}
 
         <div className="row">
           <Pollen mood={mood} className="recap-pollen" />
@@ -55,9 +56,9 @@ export function Recap({ trip, onDone, doneLabel = 'Terminer', onDelete }: Props)
         <div className="card recap-score">
           <div>
             <span className="num recap-big" style={p !== null ? { color: pctColor(p) } : undefined}>
-              {p !== null ? `${p} %` : '—'}
+              {p !== null ? t.common.pct(p) : '—'}
             </span>
-            <span className="muted"> du temps en zone sûre</span>
+            <span className="muted">{t.recap.ofTimeSafe}</span>
           </div>
           {shares && (
             <>
@@ -67,9 +68,9 @@ export function Recap({ trip, onDone, doneLabel = 'Terminer', onDelete }: Props)
                 <span style={{ flex: shares.danger, background: 'var(--danger)' }} />
               </div>
               <div className="legend-row">
-                <span><i style={{ background: 'var(--safe)' }} />Sûr {Math.round(shares.sur)} %</span>
-                <span><i style={{ background: 'var(--warn)' }} />Attention {Math.round(shares.attention)} %</span>
-                <span><i style={{ background: 'var(--danger)' }} />Danger {Math.round(shares.danger)} %</span>
+                <span><i style={{ background: 'var(--safe)' }} />{t.common.zone.sur} {t.common.pct(Math.round(shares.sur))}</span>
+                <span><i style={{ background: 'var(--warn)' }} />{t.common.zone.attention} {t.common.pct(Math.round(shares.attention))}</span>
+                <span><i style={{ background: 'var(--danger)' }} />{t.common.zone.danger} {t.common.pct(Math.round(shares.danger))}</span>
               </div>
             </>
           )}
@@ -79,22 +80,22 @@ export function Recap({ trip, onDone, doneLabel = 'Terminer', onDelete }: Props)
 
         <div className="grid3">
           <div className="tile">
-            <span className="label">Durée</span>
+            <span className="label">{t.recap.duration}</span>
             <span className="value num">{fmtDuration(trip.end - trip.start)}</span>
           </div>
           <div className="tile">
-            <span className="label">Écart moyen</span>
+            <span className="label">{t.recap.meanGap}</span>
             <span className="value num">{gap !== null ? `${fmt1(gap)} s` : '—'}</span>
           </div>
           <div className="tile">
-            <span className="label">Coups de dard</span>
+            <span className="label">{t.recap.stings}</span>
             <span className="value num" style={darts > 0 ? { color: 'var(--danger)' } : undefined}>{darts}</span>
           </div>
         </div>
 
-        <h2>Moments trop près</h2>
+        <h2>{t.recap.closeCalls}</h2>
         {events.length === 0 ? (
-          <p className="note">Aucun moment trop près. Bien joué !</p>
+          <p className="note">{t.recap.noCloseCalls}</p>
         ) : (
           <div className="recap-list">
             {events.map((e) => (
@@ -110,11 +111,11 @@ export function Recap({ trip, onDone, doneLabel = 'Terminer', onDelete }: Props)
           <div className="recap-delete">
             {del === 'idle' ? (
               <button type="button" className="btn btn-ghost btn-danger" onClick={() => setDel('confirm')}>
-                Supprimer ce trajet
+                {t.recap.delete}
               </button>
             ) : (
               <>
-                <p className="note">Supprimer ce trajet de l'historique ?</p>
+                <p className="note">{t.recap.confirmDelete}</p>
                 <div className="confirm">
                   <button
                     type="button"
@@ -129,10 +130,10 @@ export function Recap({ trip, onDone, doneLabel = 'Terminer', onDelete }: Props)
                       }
                     }}
                   >
-                    Supprimer
+                    {t.recap.deleteYes}
                   </button>
                   <button type="button" className="btn btn-ghost" disabled={del === 'busy'} onClick={() => setDel('idle')}>
-                    Garder
+                    {t.recap.keep}
                   </button>
                 </div>
               </>

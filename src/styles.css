@@ -1,15 +1,15 @@
-/* Pollen : thème sombre unique (fond asphalte, accent jaune signal).
-   Une colonne façon téléphone, centrée sur grand écran ; écran de conduite en deux colonnes en paysage. */
+/* Pollen: a single dark theme (asphalt background, signal-yellow accent).
+   One phone-style column, centered on large screens; the driving screen uses two columns in landscape. */
 :root {
-  --bg: #0F0F0F;          /* noir asphalte */
+  --bg: #0F0F0F;          /* asphalt black */
   --surface: #1C1C1E;     /* graphite */
-  --line: #2E2E32;        /* gris anthracite */
-  --muted: #9A9A9F;       /* gris béton */
-  --fg: #F5F5F0;          /* blanc cassé */
-  --accent: #FFD60A;      /* jaune signal */
-  --accent-hi: #FFE45C;   /* jaune miel */
-  --accent-lo: #F5B700;   /* ambre */
-  --accent-pale: #FFF6CC; /* jaune pâle */
+  --line: #2E2E32;        /* anthracite gray */
+  --muted: #9A9A9F;       /* concrete gray */
+  --fg: #F5F5F0;          /* off-white */
+  --accent: #FFD60A;      /* signal yellow */
+  --accent-hi: #FFE45C;   /* honey yellow */
+  --accent-lo: #F5B700;   /* amber */
+  --accent-pale: #FFF6CC; /* pale yellow */
   --safe: #34D399;
   --warn: #FF9F0A;
   --danger: #FF453A;
@@ -62,7 +62,7 @@ button { cursor: pointer; }
 h1 { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 700; text-wrap: balance; }
 h2 { margin: 0; font-size: 16px; font-weight: 600; }
 
-/* ---------- Boutons ---------- */
+/* ---------- Buttons ---------- */
 .btn {
   min-height: 56px; border-radius: 18px; border: none;
   display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -82,7 +82,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
   display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--fg);
 }
 
-/* ---------- Cartes ---------- */
+/* ---------- Cards ---------- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -93,7 +93,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .tile .label { font-size: 12px; color: var(--muted); }
 .tile .value { font-size: 20px; }
 
-/* ---------- Accueil ---------- */
+/* ---------- Home ---------- */
 .hello { display: flex; flex-direction: column; gap: 4px; }
 .hero {
   display: flex; flex-direction: column; align-items: center; gap: 16px;
@@ -118,7 +118,7 @@ nav.tabs button {
 }
 nav.tabs button[aria-current="page"] { color: var(--accent); }
 
-/* ---------- Conduite ---------- */
+/* ---------- Driving ---------- */
 #drive { background: var(--bg); overflow: hidden; }
 .cam {
   position: relative; flex: 1 1 56%; min-height: 0; background: var(--surface); overflow: hidden;
@@ -186,7 +186,7 @@ nav.tabs button[aria-current="page"] { color: var(--accent); }
   .bubble { font-size: 15px; }
 }
 
-/* ---------- Bilan ---------- */
+/* ---------- Trip summary ---------- */
 .head { display: flex; align-items: center; gap: 12px; }
 .head h1 { font-size: 26px; }
 .split { display: flex; height: 14px; gap: 3px; }
@@ -211,7 +211,7 @@ nav.tabs button[aria-current="page"] { color: var(--accent); }
 .moment { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 16px; background: var(--surface); }
 .pill { padding: 4px 10px; border-radius: 999px; background: var(--danger); color: var(--bg); font-size: 13px; font-weight: 700; }
 
-/* ---------- Trajets ---------- */
+/* ---------- Trips ---------- */
 .trip {
   display: flex; flex-direction: column; gap: 10px; text-align: left; width: 100%;
   padding: 14px 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line);
@@ -220,12 +220,12 @@ nav.tabs button[aria-current="page"] { color: var(--accent); }
 .empty { text-align: center; padding: 28px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .empty .pollen { width: 140px; height: 110px; }
 
-/* ---------- Réglages / calibrage ---------- */
+/* ---------- Settings / calibration ---------- */
 .field { display: flex; flex-direction: column; gap: 8px; }
 .field label, .field .lbl { font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
 .field output { color: var(--accent); font-family: var(--font-display); font-weight: 700; }
 input[type="range"] { width: 100%; accent-color: var(--accent); height: 32px; }
-input[type="text"], input[type="number"] {
+input[type="text"], input[type="number"], select {
   min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); padding: 0 14px; width: 100%;
 }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
@@ -258,7 +258,7 @@ input[type="text"], input[type="number"] {
   max-width: calc(100% - 32px);
 }
 
-/* ---- écrans (agent) ---- */
+/* ---- screens ---- */
 .card-tap { width: 100%; text-align: left; color: var(--fg); }
 .recap-pollen { width: 120px; height: 94px; flex-shrink: 0; }
 .recap-score { display: flex; flex-direction: column; gap: 14px; }
@@ -271,7 +271,7 @@ input[type="text"], input[type="number"] {
 .trip .split.trip-split { height: 8px; }
 .trip .split.trip-split > span { border-radius: 4px; }
 
-/* ---------- Installation guidée ---------- */
+/* ---------- Guided setup ---------- */
 .chip-warn { color: var(--warn); }
 .setup-view { position: relative; width: 100%; max-height: 52vh; border-radius: 20px; overflow: hidden; background: var(--surface); }
 .setup-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
@@ -289,7 +289,7 @@ input[type="text"], input[type="number"] {
 .checks .mark.warn { background: var(--warn); color: var(--bg); }
 .link-btn { background: none; border: none; color: var(--accent); font-weight: 600; min-height: 48px; text-decoration: underline; text-underline-offset: 3px; }
 
-/* Proposition d'installation (accueil) */
+/* Install offer (home screen) */
 .install { display: flex; flex-direction: column; gap: 12px; }
 .install-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .btn-quiet { color: var(--muted); border-color: transparent; }

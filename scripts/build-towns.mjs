@@ -1,8 +1,8 @@
-// Génère src/data/towns-fr.json : les villes de France d'au moins 1 000 habitants,
-// pour nommer hors ligne les villes traversées sur la carte du trajet.
-// Source : GeoNames (CC BY 4.0) via le paquet all-the-cities.
-// Format compact : [nom, lat·1e3, lon·1e3, population en centaines, …] à plat.
-// Usage : node scripts/build-towns.mjs
+// Generates src/data/towns-fr.json: French towns with at least 1,000 inhabitants,
+// used to name, offline, the towns passed through on the trip map.
+// Source: GeoNames (CC BY 4.0) via the all-the-cities package.
+// Compact flat format: [name, lat·1e3, lon·1e3, population in hundreds, …].
+// Usage: node scripts/build-towns.mjs
 import { writeFileSync } from 'node:fs';
 import cities from 'all-the-cities';
 
@@ -15,4 +15,4 @@ for (const c of fr) {
   out.push(c.name, Math.round(lat * 1e3), Math.round(lon * 1e3), Math.round(c.population / 100));
 }
 writeFileSync(new URL('../src/data/towns-fr.json', import.meta.url), JSON.stringify(out));
-console.log(`${fr.length} villes`);
+console.log(`${fr.length} towns`);

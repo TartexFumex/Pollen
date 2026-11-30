@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Publié sur GitHub Pages : https://tartexfumex.github.io/Pollen/
+// Published on GitHub Pages: https://tartexfumex.github.io/Pollen/
 export default defineConfig({
   base: '/Pollen/',
   build: { chunkSizeWarningLimit: 1500 },
@@ -12,6 +12,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+      // A web app manifest has a single language: it stays in French (the app's first audience).
+      // The app itself follows the browser language, or the choice made in Settings.
       manifest: {
         name: 'Pollen – distance de sécurité',
         short_name: 'Pollen',
@@ -35,11 +37,11 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // TensorFlow.js est gros : on l'autorise dans le précache pour que l'appli marche hors ligne dès la 1re visite.
+        // TensorFlow.js is large: allow it in the precache so the app works offline from the first visit.
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: [
           {
-            // Poids du modèle COCO-SSD (lite_mobilenet_v2)
+            // COCO-SSD model weights (lite_mobilenet_v2)
             urlPattern: ({ url }) => url.hostname === 'storage.googleapis.com' || url.hostname === 'tfhub.dev' || url.hostname === 'www.kaggle.com',
             handler: 'CacheFirst',
             options: {

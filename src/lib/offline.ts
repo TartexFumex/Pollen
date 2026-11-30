@@ -1,10 +1,10 @@
-/* Mode hors ligne : enregistrement du service worker et préchargement du modèle de détection. */
+/* Offline mode: service worker registration and detection model prefetch. */
 import { registerSW } from 'virtual:pwa-register';
 
 const MODEL_URL = 'https://storage.googleapis.com/tfjs-models/savedmodel/ssdlite_mobilenet_v2/model.json';
 const MODEL_CACHE = 'pollen-modele';
 
-/** Vrai si le modèle de détection est déjà dans le cache du téléphone. */
+/** True if the detection model is already in the phone's cache. */
 export async function modelCached(): Promise<boolean> {
   try {
     if (!('caches' in window)) return false;
@@ -15,7 +15,7 @@ export async function modelCached(): Promise<boolean> {
   }
 }
 
-/** Télécharge le modèle (model.json + poids) pour que le service worker le mette en cache dès la 1re visite. */
+/** Downloads the model (model.json + weights) so the service worker caches it on the first visit. */
 async function prefetchModel(): Promise<void> {
   const res = await fetch(MODEL_URL);
   const json = (await res.json()) as { weightsManifest?: { paths: string[] }[] };
@@ -38,7 +38,7 @@ export function setupOffline(onReady: (ready: boolean) => void): void {
         try {
           await prefetchModel();
         } catch {
-          /* pas de réseau : on réessaiera à la prochaine ouverture */
+          /* no network: retry on next launch */
         }
       }
       void check();

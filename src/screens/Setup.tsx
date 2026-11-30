@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { horizontalFov, openMainCamera } from '../lib/camera';
 import { focalPx } from '../lib/detector';
 import { fitCanvas } from '../lib/engine';
@@ -8,9 +9,9 @@ import type { Settings } from '../lib/types';
 
 interface Props {
   settings: Settings;
-  /** Libellé du bouton principal (« C'est bon, on roule » avant un trajet). */
+  /** Main button label ("All set, let's go" before a trip). */
   doneLabel: string;
-  /** Fin de l'installation, avec l'horizon mesuré (fraction de la hauteur) s'il est connu. */
+  /** End of setup, with the measured horizon (fraction of the height) if known. */
   onDone: (horizon: number | null) => void;
   onManual: () => void;
   onCancel: () => void;
@@ -34,7 +35,7 @@ export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props
   const [stableSince, setStableSince] = useState<number | null>(null);
   const [now, setNow] = useState(0);
 
-  // Caméra principale
+  // Main camera
   useEffect(() => {
     if (settings.demo) return;
     let stream: MediaStream | null = null;
@@ -59,10 +60,10 @@ export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props
     };
   }, [settings.demo]);
 
-  // Capteurs d'inclinaison et dessin de l'horizon
+  // Tilt sensors and horizon drawing
   useEffect(() => {
     const tilt = tiltRef.current;
-    // On écoute tout de suite : là où une autorisation est requise, les mesures arrivent après le bouton.
+    // Listen right away: where permission is required, readings arrive after the button is tapped.
     tilt.start();
     let raf = 0;
     let last = 0;
@@ -100,47 +101,46 @@ export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props
     }
   };
 
-  // Vérifications
+  // Checks
   const checks: Check[] = [];
   if (settings.demo) {
-    checks.push({ status: 'warn', text: 'Mode démo activé : l’installation se fait avec la caméra. Désactive le mode démo dans Réglages.' });
+    checks.push({ status: 'warn', text: t.setup.demoOn });
   } else if (cam === 'error') {
-    checks.push({ status: 'warn', text: 'Caméra indisponible. Autorise la caméra pour ce site dans ton navigateur.' });
+    checks.push({ status: 'warn', text: t.setup.noCamera });
   } else if (cam) {
     checks.push(
       cam.main
-        ? { status: 'ok', text: `Caméra principale choisie${cam.label ? ` (${cam.label})` : ''}.` }
-        : { status: 'warn', text: 'Caméra arrière par défaut : vérifie que ce n’est pas l’ultra grand-angle.' },
+        ? { status: 'ok', text: t.setup.mainCamera(cam.label) }
+        : { status: 'warn', text: t.setup.defaultCamera },
     );
   } else {
-    checks.push({ status: 'todo', text: 'Ouverture de la caméra…' });
+    checks.push({ status: 'todo', text: t.setup.openingCamera });
   }
 
   let levelOk = false;
   if (pose) {
     const roll = pose.h.roll;
-    const side = roll > 0 ? 'la droite' : 'la gauche';
     const r = Math.abs(roll);
     checks.push(
       r <= 2
-        ? { status: 'ok', text: 'Téléphone bien droit.' }
-        : { status: r <= 5 ? 'warn' : 'todo', text: `Téléphone penché de ${fmt0(r)}° vers ${side} : redresse-le.` },
+        ? { status: 'ok', text: t.setup.level }
+        : { status: r <= 5 ? 'warn' : 'todo', text: t.setup.tilted(fmt0(r), roll > 0) },
     );
     const hy = pose.h.y0 / pose.H;
     const hOk = hy >= 0.28 && hy <= 0.62;
     checks.push(
       hOk
-        ? { status: 'ok', text: 'Horizon bien placé : on voit la route et les voitures loin devant.' }
+        ? { status: 'ok', text: t.setup.horizonOk }
         : hy < 0.28
-          ? { status: 'todo', text: 'La caméra regarde trop vers le sol : redresse le haut du téléphone.' }
-          : { status: 'todo', text: 'La caméra regarde trop vers le ciel : penche un peu le haut du téléphone vers l’avant.' },
+          ? { status: 'todo', text: t.setup.horizonLow }
+          : { status: 'todo', text: t.setup.horizonHigh },
     );
     levelOk = r <= 2 && hOk;
   } else if (!settings.demo) {
     checks.push(
       needPerm && !pose
-        ? { status: 'todo', text: 'Active les capteurs d’inclinaison pour placer l’horizon tout seul.' }
-        : { status: 'warn', text: 'Capteurs d’inclinaison indisponibles : l’horizon restera à sa valeur par défaut.' },
+        ? { status: 'todo', text: t.setup.enableSensorsHint }
+        : { status: 'warn', text: t.setup.noSensors },
     );
   }
 
@@ -154,14 +154,14 @@ export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props
     <section className="screen">
       <div className="scroll">
         <div className="head">
-          <button type="button" className="icon-btn" aria-label="Retour" onClick={onCancel}>
+          <button type="button" className="icon-btn" aria-label={t.common.back} onClick={onCancel}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18 9 12l6-6" />
             </svg>
           </button>
-          <h1>Installation</h1>
+          <h1>{t.setup.title}</h1>
         </div>
-        <p className="note">Fixe le téléphone derrière le pare-brise, caméra vers la route, puis suis les indications.</p>
+        <p className="note">{t.setup.intro}</p>
 
         <div className="setup-view" style={{ aspectRatio: ratio }}>
           <video ref={videoRef} muted playsInline />
@@ -189,21 +189,17 @@ export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props
 
         {needPerm && !pose && !settings.demo && (
           <button type="button" className="btn btn-ghost" onClick={enableSensors}>
-            Activer les capteurs
+            {t.setup.enableSensors}
           </button>
         )}
 
-        <p className="note">
-          Ensuite, pendant les premières minutes de route, je mesure moi-même la hauteur du téléphone et le milieu de ta voie en
-          suivant les voitures de devant. Le champ de la caméra est réglé pour une caméra principale standard ; pour plus de
-          précision, mesure-le avec une voiture garée dans le réglage manuel.
-        </p>
+        <p className="note">{t.setup.autoNote}</p>
 
         <button type="button" className="btn btn-primary" onClick={() => onDone(pose ? pose.h.y0 / pose.H : null)}>
-          {ready || settings.demo ? doneLabel : 'Continuer quand même'}
+          {ready || settings.demo ? doneLabel : t.setup.continueAnyway}
         </button>
         <button type="button" className="link-btn" onClick={onManual}>
-          Réglage manuel
+          {t.common.manualSetup}
         </button>
       </div>
     </section>
@@ -216,7 +212,7 @@ function drawHorizon(cv: HTMLCanvasElement, h: Horizon | null, W: number, H: num
   if (!ctx) return;
   ctx.clearRect(0, 0, cv.width, cv.height);
   if (!h) return;
-  // La vidéo est affichée en « contain » : même échelle sur les deux axes.
+  // The video is shown with "contain": same scale on both axes.
   const s = Math.min(cv.width / W, cv.height / H);
   const ox = (cv.width - W * s) / 2;
   const oy = (cv.height - H * s) / 2;
@@ -232,5 +228,5 @@ function drawHorizon(cv: HTMLCanvasElement, h: Horizon | null, W: number, H: num
   ctx.setLineDash([]);
   ctx.fillStyle = ctx.strokeStyle;
   ctx.font = `600 ${12 * (cv.width / Math.max(1, cv.clientWidth))}px Inter, system-ui, sans-serif`;
-  ctx.fillText('Horizon', ox + 8, y(0) - 8);
+  ctx.fillText(t.setup.horizon, ox + 8, y(0) - 8);
 }

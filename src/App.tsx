@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TabBar } from './components/TabBar';
+import { resolveLang, setLang, t } from './i18n';
 import { blendLearned, type LearnedCalib } from './lib/autocalib';
 import { setupOffline } from './lib/offline';
 import type { ScreenName } from './lib/screens';
 import { addTrip, clearTrips, deleteTrip, listTrips, restoreTrip, loadSettings, saveSettings } from './lib/storage';
 import type { Calibration as Calib, Settings, Trip } from './lib/types';
 import { say, unlockAudio } from './lib/voice';
-import { fmt0 } from './lib/format';
-import { safePct } from './lib/format';
+import { fmt0, safePct } from './lib/format';
 import { Calibration } from './screens/Calibration';
 import { Drive } from './screens/Drive';
 import { Home } from './screens/Home';
@@ -19,6 +19,8 @@ import { Trips } from './screens/Trips';
 export function App() {
   const [screen, setScreen] = useState<ScreenName>('home');
   const [settings, setSettings] = useState<Settings>(loadSettings);
+  // Set during render so that every screen below reads the right dictionary.
+  setLang(resolveLang(settings.lang));
   const [trips, setTrips] = useState<Trip[]>([]);
   const [recap, setRecap] = useState<{ trip: Trip; back: ScreenName } | null>(null);
   const [calibThenDrive, setCalibThenDrive] = useState(false);
@@ -62,7 +64,7 @@ export function App() {
     setCalibThenDrive(false);
   };
 
-  // Installation guidée : horizon mesuré par les capteurs, le reste s'apprend en roulant.
+  // Guided setup: horizon measured by the sensors, the rest is learned while driving.
   const doneSetup = (horizon: number | null) => {
     finishCalib({
       ...settings,
@@ -72,12 +74,12 @@ export function App() {
     });
   };
 
-  // Réglage manuel : les valeurs saisies font foi.
+  // Manual setup: the values entered are the reference.
   const saveCalib = (calib: Calib) => {
     finishCalib({ ...settings, calib, calibrated: true, calibMode: 'manuel' });
   };
 
-  // Valeurs proposées sur la page de réglage manuel : celles apprises si on était en automatique.
+  // Values offered on the manual setup page: the learned ones if we were in automatic mode.
   const manualStart: Settings =
     settings.calibMode === 'auto'
       ? {
@@ -98,7 +100,7 @@ export function App() {
       learned: {
         height: blendLearned(prev.height, prev.weight, learned.height, learned.samples),
         lane: blendLearned(prev.lane, prev.weight, learned.lane, learned.samples),
-        // Plafonné pour que l'appli s'adapte si tu changes de voiture ou de support.
+        // Capped so the app adapts if you change cars or mounts.
         weight: Math.min(1500, prev.weight + learned.samples),
       },
     });
@@ -108,7 +110,7 @@ export function App() {
     keepLearned(learned);
     const saved = await addTrip(trip);
     const p = safePct(saved);
-    if (p !== null && settings.voice) say(`${fmt0(p)} % du trajet en zone sûre.`);
+    if (p !== null && settings.voice) say(t.app.spokenRecap(fmt0(p)));
     setRecap({ trip: saved, back: 'home' });
     setScreen('recap');
     refresh();
@@ -174,7 +176,7 @@ export function App() {
       {screen === 'setup' && (
         <Setup
           settings={settings}
-          doneLabel={calibThenDrive ? 'C’est bon, on roule' : 'Enregistrer'}
+          doneLabel={calibThenDrive ? t.app.setupDoneDrive : t.common.save}
           onDone={doneSetup}
           onManual={() => {
             setManualBack('setup');
@@ -186,7 +188,7 @@ export function App() {
       {screen === 'calib' && (
         <Calibration
           settings={manualStart}
-          saveLabel={calibThenDrive ? 'Enregistrer et démarrer' : 'Enregistrer'}
+          saveLabel={calibThenDrive ? t.app.saveAndStart : t.common.save}
           onSave={saveCalib}
           onCancel={() => setScreen(manualBack)}
           onAuto={() => {
@@ -197,9 +199,9 @@ export function App() {
       )}
       {removed && tabbed && (
         <div className="toast toast-undo" role="status">
-          <span>Trajet supprimé.</span>
+          <span>{t.app.tripDeleted}</span>
           <button type="button" onClick={() => void undoRemove()}>
-            Annuler
+            {t.app.undo}
           </button>
         </div>
       )}

@@ -1,5 +1,6 @@
 import { InstallCard } from '../components/InstallCard';
 import { Pollen } from '../components/Pollen';
+import { t } from '../i18n';
 import { safePct, startOfWeek } from '../lib/format';
 import type { Settings, Trip } from '../lib/types';
 
@@ -17,7 +18,7 @@ function pctColor(p: number): string {
 
 function greeting(name: string): string {
   const h = new Date().getHours();
-  const hello = h >= 5 && h < 18 ? 'Bonjour' : 'Bonsoir';
+  const hello = t.home.greeting(!(h >= 5 && h < 18));
   const n = name.trim();
   return n ? `${hello} ${n}` : hello;
 }
@@ -33,40 +34,40 @@ export function Home({ settings, trips, onStart, onCalibrate, onOpenTrip }: Prop
       <div className="scroll">
         <div className="hello">
           <span className="muted">{greeting(settings.name)}</span>
-          <h1>Prêt à rouler ?</h1>
+          <h1>{t.home.title}</h1>
         </div>
 
         <div className="hero">
           <Pollen mood="sur" />
-          <p>Fixe le téléphone derrière le pare-brise, je surveille la route avec toi.</p>
+          <p>{t.home.hero}</p>
           <button type="button" className="btn btn-dark" onClick={onStart}>
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 4v16l13-8z" fill="currentColor" />
             </svg>
-            Démarrer le trajet
+            {t.home.start}
           </button>
         </div>
 
         <div className="grid2">
           {last ? (
             <button type="button" className="card stat card-tap" onClick={() => onOpenTrip(last)}>
-              <span className="label">Dernier trajet</span>
+              <span className="label">{t.home.lastTrip}</span>
               <span className="value num" style={lastPct !== null ? { color: pctColor(lastPct) } : undefined}>
-                {lastPct !== null ? `${lastPct} %` : '—'}
+                {lastPct !== null ? t.common.pct(lastPct) : '—'}
               </span>
-              <span className="label">en zone sûre</span>
+              <span className="label">{t.home.inSafeZone}</span>
             </button>
           ) : (
             <div className="card stat">
-              <span className="label">Dernier trajet</span>
+              <span className="label">{t.home.lastTrip}</span>
               <span className="value num">—</span>
-              <span className="label">aucun trajet encore</span>
+              <span className="label">{t.home.noTripYet}</span>
             </div>
           )}
           <div className="card stat">
-            <span className="label">Cette semaine</span>
+            <span className="label">{t.home.thisWeek}</span>
             <span className="value num">{weekCount}</span>
-            <span className="label">{weekCount > 1 ? 'trajets' : 'trajet'}</span>
+            <span className="label">{t.home.tripWord(weekCount)}</span>
           </div>
         </div>
 
@@ -78,21 +79,19 @@ export function Home({ settings, trips, onStart, onCalibrate, onOpenTrip }: Prop
             </svg>
           </span>
           <div className="grow">
-            <strong>{settings.calibrated ? 'Caméra calibrée' : 'Caméra à calibrer'}</strong>
+            <strong>{settings.calibrated ? t.home.calibrated : t.home.toCalibrate}</strong>
             <span className="note">
-              {settings.calibrated ? 'Refaire si tu changes de support' : '30 secondes, à faire une fois le téléphone fixé'}
+              {settings.calibrated ? t.home.redoHint : t.home.calibrateHint}
             </span>
           </div>
           <button type="button" className="btn btn-small" onClick={onCalibrate}>
-            {settings.calibrated ? 'Refaire' : 'Calibrer'}
+            {settings.calibrated ? t.home.redo : t.home.calibrate}
           </button>
         </div>
 
         <InstallCard />
 
-        <p className="note">
-          La distance est une estimation. Pollen ne remplace pas ta vigilance : garde les yeux sur la route.
-        </p>
+        <p className="note">{t.common.disclaimer}</p>
       </div>
     </section>
   );

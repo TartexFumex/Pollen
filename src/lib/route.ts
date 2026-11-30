@@ -123,6 +123,8 @@ export interface RouteLayout {
   end: { x: number; y: number };
   /** Barre d'échelle : longueur en mètres et en unités SVG. */
   scale: { meters: number; px: number };
+  /** Position SVG d'un lieu quelconque, dans le même repère que le tracé. */
+  project: (lat: number, lon: number) => { x: number; y: number };
 }
 
 const NICE = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000];
@@ -164,7 +166,8 @@ export function layoutRoute(pts: RoutePoint[], width = 340, height = 220, pad = 
 
   const maxM = (width * 0.3) / s;
   const meters = [...NICE].reverse().find((m) => m <= maxM) ?? NICE[0];
-  return { width, height, runs, start: P(0), end: P(pts.length - 1), scale: { meters, px: round1(meters * s) } };
+  const project = (lat: number, lon: number) => ({ x: round1(ox + (lon * kx - minX) * s), y: round1(oy + (-lat * ky - minY) * s) });
+  return { width, height, runs, start: P(0), end: P(pts.length - 1), scale: { meters, px: round1(meters * s) }, project };
 }
 
 function round1(n: number): number {

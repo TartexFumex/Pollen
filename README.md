@@ -23,6 +23,7 @@ Votre copilote, c'est Pollen, une petite abeille dont l'humeur suit votre distan
 - **Écran toujours allumé** (Wake Lock).
 - **Historique local** des trajets (IndexedDB).
 - **Installation guidée** : choix automatique de la caméra principale, horizon et niveau à bulle donnés par l'accéléromètre et le gyroscope, puis **auto-calibrage en roulant** (hauteur du téléphone et milieu de la voie appris en suivant les voitures). Un **réglage manuel** reste disponible sur une page dédiée.
+- **Carte du trajet** dans le bilan : le tracé GPS coloré par zone, avec quelques villes traversées, trouvées hors ligne dans une liste embarquée des villes de France de plus de 1 000 habitants (`src/data/towns-fr.json`, régénérée par `node scripts/build-towns.mjs`).
 - **Mode démo** sans caméra, pour découvrir l'appli.
 - **PWA installable** qui fonctionne **hors ligne** (le modèle est mis en cache dès la première visite).
 
@@ -92,3 +93,5 @@ Le service worker est régénéré à chaque build et se met à jour tout seul (
 ## Vie privée
 
 Rien n'est envoyé : les images de la caméra, la position GPS et l'historique **restent sur le téléphone**. Les seuls téléchargements sont l'appli elle-même (TensorFlow.js compris) et les poids du modèle de détection.
+
+Les noms et positions des villes viennent de [GeoNames](https://www.geonames.org/) (licence CC BY 4.0), via le paquet `all-the-cities`.

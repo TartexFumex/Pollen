@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** Pas de téléchargement du modèle de détection pendant les tests. */
+/** No detection model download during tests. */
 async function blockModel(page: Page) {
   await page.route(/storage\.googleapis\.com|tfhub\.dev|kaggle\.com/, (r) => r.abort());
 }
@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
   await blockModel(page);
 });
 
-test('premier lancement : accueil, réglages enregistrés et historique vide', async ({ page }) => {
+test('first launch: home, saved settings and empty history', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Prêt à rouler ?' })).toBeVisible();
   await expect(page.getByText('aucun trajet encore')).toBeVisible();
@@ -32,7 +32,7 @@ test('premier lancement : accueil, réglages enregistrés et historique vide', a
   await page.getByLabel('Voix de Pollen').uncheck();
   await expect(page.getByText('0 trajet enregistré sur ce téléphone.', { exact: false })).toBeVisible();
 
-  // Les réglages survivent au rechargement.
+  // Settings survive a reload.
   await page.reload();
   await expect(page.getByText(/^(Bonjour|Bonsoir) Matthieu$/)).toBeVisible();
   await tabs.getByRole('button', { name: 'Réglages' }).click();
@@ -40,13 +40,13 @@ test('premier lancement : accueil, réglages enregistrés et historique vide', a
   await expect(page.getByLabel('Voix de Pollen')).not.toBeChecked();
 });
 
-test('trajet en mode démo : zone rouge, bilan puis historique', async ({ page }) => {
+test('demo trip: red zone, summary, then history', async ({ page }) => {
   await page.goto('./');
   await enableDemo(page);
   await page.getByRole('button', { name: 'Accueil' }).click();
   await page.getByRole('button', { name: 'Démarrer le trajet' }).click();
 
-  // Écran de conduite simulé.
+  // Simulated driving screen.
   await expect(page.getByText('Démo', { exact: true })).toBeVisible();
   const scenarios = page.getByRole('group', { name: 'Scénario de démo' });
   await scenarios.getByRole('button', { name: 'Danger' }).click();
@@ -58,20 +58,20 @@ test('trajet en mode démo : zone rouge, bilan puis historique', async ({ page }
 
   await page.getByRole('button', { name: 'Arrêter le trajet' }).click();
 
-  // Bilan.
+  // Trip summary.
   await expect(page.getByRole('heading', { name: 'Trajet terminé' })).toBeVisible();
   await expect(page.getByText('Trajet de démonstration (simulé).')).toBeVisible();
   await expect(page.getByText('Aucun moment trop près. Bien joué !')).toHaveCount(0);
   await page.getByRole('button', { name: 'Terminer' }).click();
 
-  // Retour à l'accueil, puis le trajet apparaît dans l'historique.
+  // Back home, then the trip shows up in the history.
   await expect(page.getByRole('heading', { name: 'Prêt à rouler ?' })).toBeVisible();
   await expect(page.getByText('aucun trajet encore')).toHaveCount(0);
   await page.getByRole('button', { name: 'Trajets' }).click();
   await expect(page.getByRole('heading', { name: 'Trajets', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pas encore de trajet' })).toHaveCount(0);
 
-  // Supprimer un trajet depuis son bilan, annuler, puis supprimer pour de bon.
+  // Delete a trip from its summary, undo, then delete it for good.
   const tripCard = page.locator('.trip-list .trip');
   await expect(tripCard).toHaveCount(1);
   await tripCard.click();
@@ -83,7 +83,7 @@ test('trajet en mode démo : zone rouge, bilan puis historique', async ({ page }
   await page.getByRole('status').getByRole('button', { name: 'Annuler' }).click();
   await expect(tripCard).toHaveCount(1);
 
-  // L'historique se garde au rechargement, puis s'efface depuis les réglages.
+  // The history survives a reload, then gets cleared from Settings.
   await page.reload();
   await page.getByRole('button', { name: 'Réglages' }).click();
   await expect(page.getByText(/1 trajet enregistré/)).toBeVisible();
@@ -93,12 +93,12 @@ test('trajet en mode démo : zone rouge, bilan puis historique', async ({ page }
   await expect(page.getByText(/0 trajet enregistré/)).toBeVisible();
 });
 
-test('sans calibrage ni mode démo, Démarrer ouvre d’abord l’installation guidée', async ({ page }) => {
+test('without calibration or demo mode, Start opens the guided setup first', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Démarrer le trajet' }).click();
   await expect(page.getByRole('heading', { name: 'Installation' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Continuer quand même|C’est bon, on roule/ })).toBeVisible();
-  // Le réglage manuel reste accessible sur sa page dédiée.
+  // Manual setup is still available on its own page.
   await page.getByRole('button', { name: 'Réglage manuel' }).click();
   await expect(page.getByRole('heading', { name: 'Réglage manuel' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enregistrer et démarrer' })).toBeVisible();

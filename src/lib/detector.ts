@@ -1,6 +1,6 @@
-/* Détection du véhicule de devant et estimation de la distance.
-   TensorFlow.js + COCO-SSD (lite_mobilenet_v2), chargés à la demande (import dynamique)
-   et mis en cache par le service worker pour fonctionner hors ligne. */
+/* Detects the vehicle ahead and estimates its distance.
+   TensorFlow.js + COCO-SSD (lite_mobilenet_v2), loaded on demand (dynamic import)
+   and cached by the service worker so it works offline. */
 import type { Calibration } from './types';
 
 export interface Detection {
@@ -14,7 +14,7 @@ export interface Detection {
 
 export type DetectSource = HTMLVideoElement | HTMLCanvasElement | HTMLImageElement;
 
-// Largeur réelle moyenne de l'arrière du véhicule, en mètres.
+// Average real-world width of the vehicle's rear, in meters.
 export const WIDTHS: Record<string, number> = { car: 1.8, truck: 2.5, bus: 2.55, motorcycle: 0.8 };
 
 interface CocoModel {
@@ -32,7 +32,7 @@ export async function loadDetector(): Promise<void> {
       try {
         await tf.setBackend('webgl');
       } catch {
-        /* repli CPU */
+        /* fall back to CPU */
       }
       await tf.ready();
       const coco = await import('@tensorflow-models/coco-ssd');
@@ -57,7 +57,7 @@ export async function detect(source: DetectSource): Promise<Detection[]> {
     .map((p) => ({ cls: p.class, x: p.bbox[0], y: p.bbox[1], w: p.bbox[2], h: p.bbox[3], score: p.score }));
 }
 
-/** Le véhicule dans notre voie : centré sur l'axe de la voie et le plus proche (le plus large). */
+/** The vehicle in our lane: centered on the lane axis and the closest (the widest). */
 export function pickLead(dets: Detection[], W: number, H: number, lane: number): Detection | null {
   const cx = lane * W;
   let best: Detection | null = null;
@@ -66,7 +66,7 @@ export function pickLead(dets: Detection[], W: number, H: number, lane: number):
     const off = Math.abs(d.x + d.w / 2 - cx) / W;
     const covers = d.x < cx && d.x + d.w > cx;
     if (!covers && off > 0.16) continue;
-    if (d.y + d.h < H * 0.2) continue; // trop haut dans l'image : panneau, pont…
+    if (d.y + d.h < H * 0.2) continue; // too high in the image: sign, bridge…
     const s = (d.w / W) * (1.2 - off * 2) + d.score * 0.05;
     if (s > bestScore) {
       bestScore = s;
@@ -80,11 +80,11 @@ export function focalPx(W: number, hfovDeg: number): number {
   return W / 2 / Math.tan((hfovDeg * Math.PI) / 360);
 }
 
-/** Deux estimations : la largeur du véhicule à l'image, et la position de ses roues sous l'horizon
- *  (hauteur du téléphone connue). On les combine quand elles sont cohérentes. */
+/** Two estimates: the vehicle's width in the image, and the position of its wheels below the horizon
+ *  (with known phone height). They are combined when they agree. */
 export function estimateDistance(d: Detection, W: number, H: number, c: Calibration): number {
   const f = focalPx(W, c.hfov);
-  const cut = d.x < 2 || d.x + d.w > W - 2; // coupé par le bord : largeur peu fiable
+  const cut = d.x < 2 || d.x + d.w > W - 2; // cut off by the edge: width unreliable
   const byWidth = (f * (WIDTHS[d.cls] ?? 1.8)) / d.w;
   const below = d.y + d.h - c.horizon * H;
   const byGround = below > 4 ? (f * c.height) / below : null;
@@ -96,7 +96,7 @@ export function estimateDistance(d: Detection, W: number, H: number, c: Calibrat
   return byWidth;
 }
 
-/** Calibrage : une voiture garée à distance connue donne l'angle de champ horizontal. */
+/** Calibration: a parked car at a known distance gives the horizontal field of view. */
 export function hfovFromMeasure(d: Detection, W: number, knownDist: number): number {
   const f = (knownDist * d.w) / (WIDTHS[d.cls] ?? 1.8);
   return (2 * Math.atan(W / 2 / f) * 180) / Math.PI;

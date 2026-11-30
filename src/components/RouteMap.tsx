@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { t } from '../i18n';
 import { decodeRoute, fmtDistance, layoutRoute, routeStats, type RouteZone } from '../lib/route';
 import { loadTowns, pickLabels, townsAlong, type Town } from '../lib/towns';
 
@@ -9,11 +10,9 @@ const COLOR: Record<RouteZone, string> = {
   arret: 'var(--muted)',
 };
 
-const LABEL: Record<RouteZone, string> = { sur: 'sûre', attention: 'attention', danger: 'danger', arret: 'arrêt' };
-
-/** Carte minimaliste du trajet : le tracé seul, sans fond de carte (marche hors ligne),
- *  chaque tronçon à la couleur de la distance de sécurité, et quelques villes traversées
- *  (liste embarquée, chargée à la demande). */
+/** Minimal trip map: the route alone, with no base map (works offline),
+ *  each segment in the color of its safe-distance zone, plus a few towns passed through
+ *  (bundled list, loaded on demand). */
 export function RouteMap({ route }: { route: number[] | undefined }) {
   const pts = useMemo(() => decodeRoute(route), [route]);
   const layout = useMemo(() => layoutRoute(pts), [pts]);
@@ -42,13 +41,12 @@ export function RouteMap({ route }: { route: number[] | undefined }) {
   const { width, height, runs, start, end, scale } = layout;
   const parts = (['sur', 'attention', 'danger'] as const)
     .filter((z) => byZone[z] >= 5)
-    .map((z) => `${fmtDistance(byZone[z])} en zone ${LABEL[z]}`);
-  // Villes traversées dont le centre sort du cadre (trajet court en ville, par exemple).
+    .map((z) => t.map.inZone(fmtDistance(byZone[z]), t.map.zone[z]));
+  // Towns passed through whose center is outside the frame (a short trip in town, for example).
   const shown = new Set(labels.map((l) => l.name));
   const others = along.filter((t) => !shown.has(t.name)).slice(0, Math.max(0, 3 - labels.length));
   const names = [...labels.map((l) => l.name), ...others.map((t) => t.name)];
-  const via = names.length ? `, en passant par ${names.join(', ')}` : '';
-  const label = `Tracé du trajet, ${fmtDistance(total)}${via}${parts.length ? ` : ${parts.join(', ')}` : ''}.`;
+  const label = t.map.label(fmtDistance(total), names, parts);
   const tooClose = byZone.danger;
 
   return (
@@ -58,7 +56,7 @@ export function RouteMap({ route }: { route: number[] | undefined }) {
           <circle key={`d${l.name}`} cx={l.x} cy={l.y} r={3} fill="var(--muted)" />
         ))}
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-          {/* Liseré sombre sous le tracé, pour lire les croisements. */}
+          {/* Dark edge under the route, so crossings stay readable. */}
           {runs.map((r, i) => (
             <polyline key={`o${i}`} points={r.points} stroke="var(--bg)" strokeWidth={9} />
           ))}
@@ -85,21 +83,21 @@ export function RouteMap({ route }: { route: number[] | undefined }) {
       </svg>
       {others.length > 0 && (
         <p className="note route-via" aria-hidden="true">
-          {`Via ${others.map((t) => t.name).join(', ')}`}
+          {t.map.via(others.map((o) => o.name))}
         </p>
       )}
       <div className="legend-row route-legend">
         <span>
           <i className="dot" style={{ background: 'var(--fg)' }} />
-          Départ
+          {t.map.start}
         </span>
         <span>
           <i className="dot" style={{ background: 'var(--accent)' }} />
-          Arrivée
+          {t.map.end}
         </span>
         <span className="route-total">
           <strong className="num">{fmtDistance(total)}</strong>
-          {tooClose >= 5 && <span style={{ color: 'var(--danger)' }}>{` · ${fmtDistance(tooClose)} trop près`}</span>}
+          {tooClose >= 5 && <span style={{ color: 'var(--danger)' }}>{` · ${t.map.tooClose(fmtDistance(tooClose))}`}</span>}
         </span>
       </div>
     </div>

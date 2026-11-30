@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { t } from '../i18n';
 import type { ScreenName } from '../lib/screens';
 
 interface Props {
@@ -14,12 +15,11 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
-const TABS: { name: ScreenName; label: string; icon: ReactNode }[] = [
-  { name: 'home', label: 'Accueil', icon: <path d="M3 11 12 4l9 7v9H3z" /> },
-  { name: 'trips', label: 'Trajets', icon: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
+const TABS: { name: 'home' | 'trips' | 'settings'; icon: ReactNode }[] = [
+  { name: 'home', icon: <path d="M3 11 12 4l9 7v9H3z" /> },
+  { name: 'trips', icon: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
   {
     name: 'settings',
-    label: 'Réglages',
     icon: (
       <>
         <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" />
@@ -33,16 +33,16 @@ const TABS: { name: ScreenName; label: string; icon: ReactNode }[] = [
 
 export function TabBar({ current, onNavigate }: Props) {
   return (
-    <nav className="tabs" aria-label="Navigation principale">
-      {TABS.map((t) => (
+    <nav className="tabs" aria-label={t.tabs.nav}>
+      {TABS.map((tab) => (
         <button
-          key={t.name}
+          key={tab.name}
           type="button"
-          aria-current={t.name === current ? 'page' : undefined}
-          onClick={() => onNavigate(t.name)}
+          aria-current={tab.name === current ? 'page' : undefined}
+          onClick={() => onNavigate(tab.name)}
         >
-          <Icon>{t.icon}</Icon>
-          {t.label}
+          <Icon>{tab.icon}</Icon>
+          {t.tabs[tab.name]}
         </button>
       ))}
     </nav>

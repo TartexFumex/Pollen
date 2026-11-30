@@ -13,9 +13,9 @@ function expectVec(v: Vec3, expected: Vec3, digits = 9) {
 }
 
 /**
- * Vérification indépendante : pour un pixel (x, y) de l'image, le rayon vaut
- * X·droite + Y·haut + f·avant (avant = -z), avec X = x − W/2 et Y = H/2 − y.
- * Un point de l'horizon a un rayon perpendiculaire au vecteur « bas ».
+ * Independent check: for an image pixel (x, y), the ray is
+ * X·right + Y·up + f·forward (forward = -z), with X = x − W/2 and Y = H/2 − y.
+ * A point on the horizon has a ray perpendicular to the “down” vector.
  */
 function rayDotDown(down: Vec3, screenAngle: number, x: number, y: number): number {
   const { right, up } = imageAxes(screenAngle);
@@ -27,27 +27,27 @@ function rayDotDown(down: Vec3, screenAngle: number, x: number, y: number): numb
 }
 
 describe('downFromOrientation', () => {
-  it('téléphone debout (beta 90, gamma 0) : le bas est vers le bas de l’écran', () => {
+  it('phone upright (beta 90, gamma 0): down points to the bottom of the screen', () => {
     expectVec(downFromOrientation(90, 0), [0, -1, 0]);
   });
 
-  it('téléphone à plat écran vers le ciel (beta 0, gamma 0) : le bas sort par le dos', () => {
+  it('phone flat, screen facing up (beta 0, gamma 0): down points out the back', () => {
     expectVec(downFromOrientation(0, 0), [0, 0, -1]);
   });
 
-  it('renvoie toujours un vecteur unitaire', () => {
+  it('always returns a unit vector', () => {
     for (const [b, g] of [[10, 20], [75, -30], [-40, 80], [120, 5]]) {
       expect(Math.hypot(...downFromOrientation(b, g))).toBeCloseTo(1, 12);
     }
   });
 
-  it('paysage, haut du téléphone à gauche (beta 0, gamma −90) : le bas est vers la gauche du téléphone (−x)', () => {
+  it('landscape, top of phone to the left (beta 0, gamma −90): down points to the phone’s left (−x)', () => {
     expectVec(downFromOrientation(0, -90), [-1, 0, 0]);
   });
 });
 
 describe('horizonFromDown — portrait', () => {
-  it('téléphone bien droit : horizon au milieu, horizontal, sans roulis ni plongée', () => {
+  it('phone perfectly upright: horizon in the middle, level, no roll or pitch', () => {
     const h = horizonFromDown([0, -1, 0], 0, W, H, F)!;
     expect(h).not.toBeNull();
     expect(h.y0).toBeCloseTo(H / 2, 9);
@@ -56,7 +56,7 @@ describe('horizonFromDown — portrait', () => {
     expect(h.pitch).toBeCloseTo(0, 12);
   });
 
-  it('ne dépend pas de la norme du vecteur bas', () => {
+  it('does not depend on the magnitude of the down vector', () => {
     const a = horizonFromDown([0.1, -0.95, -0.2], 0, W, H, F)!;
     const b = horizonFromDown([0.3, -2.85, -0.6], 0, W, H, F)!;
     expect(b.y0).toBeCloseTo(a.y0, 9);
@@ -66,7 +66,7 @@ describe('horizonFromDown — portrait', () => {
   });
 
   for (const deg of [5, 10]) {
-    it(`caméra qui plonge de ${deg}° : pitch ≈ ${deg}° et l’horizon monte de f·tan θ`, () => {
+    it(`camera pitched down ${deg}°: pitch ≈ ${deg}° and the horizon rises by f·tan θ`, () => {
       const t = deg * DEG;
       const down: Vec3 = [0, -Math.cos(t), -Math.sin(t)];
       const h = horizonFromDown(down, 0, W, H, F)!;
@@ -74,15 +74,15 @@ describe('horizonFromDown — portrait', () => {
       expect(h.roll).toBeCloseTo(0, 9);
       expect(h.slope).toBeCloseTo(0, 12);
       expect(h.y0).toBeCloseTo(H / 2 - F * Math.tan(t), 6);
-      expect(h.y0).toBeLessThan(H / 2); // l'horizon monte dans l'image
-      // Contrôle numérique explicite.
+      expect(h.y0).toBeLessThan(H / 2); // the horizon rises in the image
+      // Explicit numeric check.
       expect(h.y0).toBeCloseTo(deg === 5 ? 587.507 : 534.204, 2);
-      // Le point (W/2, y0) est bien sur l'horizon.
+      // The point (W/2, y0) is on the horizon.
       expect(rayDotDown(down, 0, W / 2, h.y0)).toBeCloseTo(0, 12);
     });
   }
 
-  it('caméra qui regarde vers le haut : pitch négatif, horizon plus bas que le centre', () => {
+  it('camera looking up: negative pitch, horizon below center', () => {
     const t = 7 * DEG;
     const h = horizonFromDown([0, -Math.cos(t), Math.sin(t)], 0, W, H, F)!;
     expect(h.pitch).toBeCloseTo(-7, 9);
@@ -90,7 +90,7 @@ describe('horizonFromDown — portrait', () => {
   });
 
   for (const deg of [4, 12, -8]) {
-    it(`roulis de ${deg}° (côté droit vers le bas) : roll ≈ ${deg}°, pente ≈ −tan φ`, () => {
+    it(`${deg}° roll (right side down): roll ≈ ${deg}°, slope ≈ −tan φ`, () => {
       const p = deg * DEG;
       const down: Vec3 = [Math.sin(p), -Math.cos(p), 0];
       const h = horizonFromDown(down, 0, W, H, F)!;
@@ -98,53 +98,53 @@ describe('horizonFromDown — portrait', () => {
       expect(h.pitch).toBeCloseTo(0, 9);
       expect(h.y0).toBeCloseTo(H / 2, 9);
 
-      // Pente attendue, dérivée indépendamment : rayon (X, Y, f) horizontal
-      // ⇔ X·sin φ − Y·cos φ = 0 ⇔ Y = X·tan φ ; y = H/2 − Y ⇒ dy/dx = −tan φ.
+      // Expected slope, derived independently: ray (X, Y, f) is horizontal
+      // ⇔ X·sin φ − Y·cos φ = 0 ⇔ Y = X·tan φ; y = H/2 − Y ⇒ dy/dx = −tan φ.
       const expectedSlope = -Math.tan(p);
       expect(h.slope).toBeCloseTo(expectedSlope, 12);
-      if (deg > 0) expect(horizonAt(h, W, W)).toBeLessThan(horizonAt(h, 0, W)); // monte vers la droite
+      if (deg > 0) expect(horizonAt(h, W, W)).toBeLessThan(horizonAt(h, 0, W)); // rises to the right
 
-      // Et chaque point de la droite renvoyée est bien horizontal.
+      // And every point of the returned line is horizontal.
       for (const x of [0, 100, W / 2, 600, W]) {
         expect(rayDotDown(down, 0, x, horizonAt(h, x, W))).toBeCloseTo(0, 12);
       }
     });
   }
 
-  it('cas général (roulis + plongée) : la droite renvoyée est exactement l’horizon', () => {
+  it('general case (roll + pitch): the returned line is exactly the horizon', () => {
     const down: Vec3 = [0.12, -0.97, -0.21];
     const h = horizonFromDown(down, 0, W, H, F)!;
     for (const x of [0, 180, 360, 540, 720]) {
       expect(rayDotDown(down, 0, x, horizonAt(h, x, W))).toBeCloseTo(0, 12);
     }
-    // Un point au-dessus de l'horizon regarde vers le ciel (rayon opposé au bas).
+    // A point above the horizon looks at the sky (ray opposite to down).
     expect(rayDotDown(down, 0, W / 2, h.y0 - 50)).toBeLessThan(0);
     expect(rayDotDown(down, 0, W / 2, h.y0 + 50)).toBeGreaterThan(0);
   });
 
-  it('téléphone à plat sur la table : pas d’horizon', () => {
+  it('phone flat on the table: no horizon', () => {
     expect(horizonFromDown([0, 0, -1], 0, W, H, F)).toBeNull();
     expect(horizonFromDown([0, 0, 1], 0, W, H, F)).toBeNull();
   });
 
-  it('téléphone à l’envers ou vecteur nul : pas d’horizon', () => {
+  it('phone upside down or zero vector: no horizon', () => {
     expect(horizonFromDown([0, 1, 0], 0, W, H, F)).toBeNull();
     expect(horizonFromDown([0, 0, 0], 0, W, H, F)).toBeNull();
   });
 });
 
 describe('imageAxes', () => {
-  it('portrait : droite = +x, haut = +y', () => {
+  it('portrait: right = +x, up = +y', () => {
     expect(imageAxes(0)).toEqual({ right: [1, 0, 0], up: [0, 1, 0] });
   });
 
-  it('arrondit l’angle au quart de tour et accepte les angles négatifs', () => {
+  it('rounds the angle to a quarter turn and accepts negative angles', () => {
     expect(imageAxes(-90)).toEqual(imageAxes(270));
     expect(imageAxes(88)).toEqual(imageAxes(90));
     expect(imageAxes(360)).toEqual(imageAxes(0));
   });
 
-  it('les axes sont toujours orthonormés et dans le plan de l’écran', () => {
+  it('axes are always orthonormal and in the screen plane', () => {
     for (const a of [0, 90, 180, 270]) {
       const { right, up } = imageAxes(a);
       expect(dot(right, up)).toBe(0);
@@ -155,7 +155,7 @@ describe('imageAxes', () => {
     }
   });
 
-  it('cohérence interne : quand le bas est l’opposé du « haut » de l’image, l’horizon est centré', () => {
+  it('internal consistency: when down is opposite the image “up”, the horizon is centered', () => {
     for (const a of [0, 90, 180, 270]) {
       const { up } = imageAxes(a);
       const h = horizonFromDown([-up[0], -up[1], -up[2]], a, W, H, F)!;
@@ -166,18 +166,18 @@ describe('imageAxes', () => {
   });
 });
 
-describe('horizonFromDown — paysage', () => {
+describe('horizonFromDown — landscape', () => {
   /*
-   * screen.orientation.angle = 90 (landscape-primary, window.orientation = 90) : le téléphone a été
-   * tourné d'un quart de tour dans le sens inverse des aiguilles d'une montre ; son haut pointe à
-   * gauche, son côté droit (+x) pointe vers le ciel. Le bas vaut donc −x, ce que donne aussi
-   * downFromOrientation(0, −90). À l'écran, la droite de l'image est le bas du téléphone (−y)
-   * et le haut de l'image son côté droit (+x).
+   * screen.orientation.angle = 90 (landscape-primary, window.orientation = 90): the phone has been
+   * rotated a quarter turn counterclockwise; its top points left and its right side (+x) points
+   * at the sky. Down is therefore −x, which is also what downFromOrientation(0, −90) gives.
+   * On screen, the image's right is the bottom of the phone (−y) and the image's top is its
+   * right side (+x).
    */
   const LW = 1280;
   const LH = 720;
 
-  it('angle 90, téléphone droit (haut à gauche) : horizon au centre, sans roulis', () => {
+  it('angle 90, phone level (top to the left): horizon centered, no roll', () => {
     const down = downFromOrientation(0, -90); // [-1, 0, 0]
     const h = horizonFromDown(down, 90, LW, LH, F);
     expect(h).not.toBeNull();
@@ -186,7 +186,7 @@ describe('horizonFromDown — paysage', () => {
     expect(h!.slope).toBeCloseTo(0, 9);
   });
 
-  it('angle 270, téléphone droit (haut à droite) : horizon au centre, sans roulis', () => {
+  it('angle 270, phone level (top to the right): horizon centered, no roll', () => {
     const down = downFromOrientation(0, 90); // [1, 0, 0]
     const h = horizonFromDown(down, 270, LW, LH, F);
     expect(h).not.toBeNull();
@@ -194,7 +194,7 @@ describe('horizonFromDown — paysage', () => {
     expect(h!.roll).toBeCloseTo(0, 6);
   });
 
-  it('angle 180 (portrait inversé), téléphone droit tête en bas : horizon au centre', () => {
+  it('angle 180 (upside-down portrait), phone upright upside down: horizon centered', () => {
     const h = horizonFromDown([0, 1, 0], 180, W, H, F)!;
     expect(h).not.toBeNull();
     expect(h.y0).toBeCloseTo(H / 2, 9);
@@ -203,7 +203,7 @@ describe('horizonFromDown — paysage', () => {
 });
 
 describe('horizonAt', () => {
-  it('est linéaire en x et vaut y0 au centre', () => {
+  it('is linear in x and equals y0 at the center', () => {
     const h: Horizon = { y0: 500, slope: -0.1, roll: 0, pitch: 0 };
     expect(horizonAt(h, W / 2, W)).toBe(500);
     expect(horizonAt(h, 0, W)).toBeCloseTo(536, 9);

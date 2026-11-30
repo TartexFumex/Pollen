@@ -10,8 +10,9 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: `http://localhost:${port}${base}`,
+    // French browser by default; e2e/english.spec.ts switches to English.
     locale: 'fr-FR',
-    // Le service worker ne doit pas masquer les réponses simulées.
+    // The service worker must not hide the mocked responses.
     serviceWorkers: 'block',
   },
   projects: [
@@ -19,7 +20,7 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
-    // En CI, l'application est déjà construite par l'étape précédente.
+    // In CI, the app is already built by the previous step.
     command: process.env.CI ? `npx vite preview --port ${port} --strictPort` : `npx vite build && npx vite preview --port ${port} --strictPort`,
     url: `http://localhost:${port}${base}`,
     reuseExistingServer: !process.env.CI,

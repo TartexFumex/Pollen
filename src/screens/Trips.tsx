@@ -1,4 +1,5 @@
 import { Pollen } from '../components/Pollen';
+import { t } from '../i18n';
 import { fmtClock, fmtDay, fmtDuration, safePct, zoneShares } from '../lib/format';
 import type { Trip } from '../lib/types';
 
@@ -15,8 +16,8 @@ function TripRow({ trip, onOpen }: { trip: Trip; onOpen: (t: Trip) => void }) {
   const p = safePct(trip);
   const shares = zoneShares(trip);
   const n = trip.events.length;
-  const bits = [fmtDuration(trip.end - trip.start), `${n} ${n > 1 ? 'coups' : 'coup'} de dard`];
-  if (trip.mode === 'demo') bits.push('démo');
+  const bits = [fmtDuration(trip.end - trip.start), t.trips.stings(n)];
+  if (trip.mode === 'demo') bits.push(t.trips.demo);
 
   return (
     <button type="button" className="trip" onClick={() => onOpen(trip)}>
@@ -25,7 +26,7 @@ function TripRow({ trip, onOpen }: { trip: Trip; onOpen: (t: Trip) => void }) {
           <strong>{fmtDay(trip.start)}</strong> <span className="muted">{fmtClock(trip.start)}</span>
         </span>
         <span className="num" style={p !== null ? { color: pctColor(p) } : undefined}>
-          {p !== null ? `${p} %` : '—'}
+          {p !== null ? t.common.pct(p) : '—'}
         </span>
       </span>
       {shares && (
@@ -47,30 +48,30 @@ export function Trips({ trips, onOpen }: Props) {
   return (
     <section className="screen">
       <div className="scroll">
-        <h1>Trajets</h1>
+        <h1>{t.trips.title}</h1>
         {trips.length === 0 ? (
           <div className="empty">
             <Pollen mood="dodo" />
-            <h2>Pas encore de trajet</h2>
-            <p className="note">Lance un trajet depuis l'accueil, ton bilan s'affichera ici.</p>
+            <h2>{t.trips.emptyTitle}</h2>
+            <p className="note">{t.trips.emptyText}</p>
           </div>
         ) : (
           <>
             <div className="grid2">
               <div className="card stat">
-                <span className="label">Trajets</span>
+                <span className="label">{t.trips.count}</span>
                 <span className="value num">{trips.length}</span>
               </div>
               <div className="card stat">
-                <span className="label">Zone sûre en moyenne</span>
+                <span className="label">{t.trips.meanSafe}</span>
                 <span className="value num" style={mean !== null ? { color: pctColor(mean) } : undefined}>
-                  {mean !== null ? `${mean} %` : '—'}
+                  {mean !== null ? t.common.pct(mean) : '—'}
                 </span>
               </div>
             </div>
             <div className="trip-list">
-              {trips.map((t) => (
-                <TripRow key={t.id ?? t.start} trip={t} onOpen={onOpen} />
+              {trips.map((trip) => (
+                <TripRow key={trip.id ?? trip.start} trip={trip} onOpen={onOpen} />
               ))}
             </div>
           </>

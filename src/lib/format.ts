@@ -1,36 +1,49 @@
+import { lang, locale } from '../i18n';
 import type { Trip, Zone } from './types';
 
-const nf1 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const formats = new Map<string, Intl.NumberFormat>();
 
-export const fmt1 = (n: number) => nf1.format(n);
-export const fmt0 = (n: number) => nf0.format(n);
+function nf(digits: 0 | 1): Intl.NumberFormat {
+  const key = `${locale()}/${digits}`;
+  let f = formats.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    formats.set(key, f);
+  }
+  return f;
+}
 
-/** « 34 min », « 1 h 05 », « 45 s » */
+/** One decimal, in the interface language: "1,5" in French, "1.5" in English. */
+export const fmt1 = (n: number) => nf(1).format(n);
+export const fmt0 = (n: number) => nf(0).format(n);
+
+/** "45 s", "34 min", then "1 h 05" (French) or "1 h 5 min" (English). */
 export function fmtDuration(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   if (s < 60) return `${s} s`;
   const m = Math.round(s / 60);
   if (m < 60) return `${m} min`;
-  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+  const h = Math.floor(m / 60);
+  return lang === 'fr' ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${h} h ${m % 60} min`;
 }
 
-/** « 21 h 04 » */
+/** "21 h 04" in French; the browser's English clock otherwise ("9:04 PM", "21:04"). */
 export function fmtClock(t: number): string {
   const d = new Date(t);
-  return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
+  if (lang === 'fr') return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
+  return d.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
 }
 
-/** « dim. 29 nov. » */
+/** "dim. 29 nov." / "Sun, 29 Nov" */
 export function fmtDay(t: number): string {
-  return new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  return new Date(t).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 export function movingSecs(trip: Trip): number {
   return trip.secs.sur + trip.secs.attention + trip.secs.danger;
 }
 
-/** Part du temps (0–100) dans chaque zone, ou null si le trajet n'a pas roulé. */
+/** Share of time (0–100) in each zone, or null if the trip never got moving. */
 export function zoneShares(trip: Trip): Record<Zone, number> | null {
   const total = movingSecs(trip);
   if (total < 1) return null;
@@ -54,7 +67,7 @@ export function zoneColor(z: Zone | 'dodo'): string {
   return z === 'danger' ? 'var(--danger)' : z === 'attention' ? 'var(--warn)' : 'var(--safe)';
 }
 
-/** Début de la semaine courante (lundi 0 h). */
+/** Start of the current week (Monday, midnight). */
 export function startOfWeek(now = Date.now()): number {
   const d = new Date(now);
   const day = (d.getDay() + 6) % 7;

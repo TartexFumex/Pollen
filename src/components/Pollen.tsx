@@ -5,7 +5,7 @@ interface Props {
   className?: string;
 }
 
-/** Pollen, l'abeille copilote. Le SVG est généré à partir de constantes (aucune donnée externe). */
+/** Pollen, the co-pilot bee. The SVG is built from constants (no external data). */
 export function Pollen({ mood, className }: Props) {
   return (
     <div

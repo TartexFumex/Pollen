@@ -25,7 +25,7 @@ function fakeWindow(modes: string[], standalone?: boolean): Window {
   } as unknown as Window;
 }
 
-/** Faux `beforeinstallprompt` dont on choisit la réponse de l'utilisateur. */
+/** Fake `beforeinstallprompt` with a chosen user response. */
 function fireInstallPrompt(outcome: 'accepted' | 'dismissed') {
   const e = new Event('beforeinstallprompt', { cancelable: true }) as Event & {
     prompt: () => Promise<void>;
@@ -37,15 +37,15 @@ function fireInstallPrompt(outcome: 'accepted' | 'dismissed') {
   return e;
 }
 
-describe('détection de la plateforme', () => {
-  it('reconnaît iPhone et iPad, y compris l’iPad qui se dit Mac', () => {
+describe('platform detection', () => {
+  it('recognizes iPhone and iPad, including an iPad that reports as a Mac', () => {
     expect(isIos(IPHONE)).toBe(true);
     expect(isIos(IPAD_AS_MAC, 5)).toBe(true);
     expect(isIos(IPAD_AS_MAC, 0)).toBe(false);
     expect(isIos(ANDROID)).toBe(false);
   });
 
-  it('sait si l’appli tourne déjà installée', () => {
+  it('knows whether the app is already running installed', () => {
     expect(isStandalone(fakeWindow([]))).toBe(false);
     expect(isStandalone(fakeWindow(['standalone']))).toBe(true);
     expect(isStandalone(fakeWindow(['fullscreen']))).toBe(true);
@@ -53,18 +53,18 @@ describe('détection de la plateforme', () => {
   });
 });
 
-describe('choix de ce qu’on propose', () => {
+describe('choosing what to offer', () => {
   const base = { standalone: false, dismissed: false, installed: false, hasPrompt: false, ios: false };
 
-  it('propose le bouton Installer quand le navigateur le permet', () => {
+  it('offers the Install button when the browser allows it', () => {
     expect(installMode({ ...base, hasPrompt: true })).toBe('prompt');
   });
 
-  it('explique la marche à suivre sur iPhone', () => {
+  it('explains the steps on iPhone', () => {
     expect(installMode({ ...base, ios: true })).toBe('ios');
   });
 
-  it('ne propose rien si déjà installée, refusée ou impossible', () => {
+  it('offers nothing if already installed, dismissed or unavailable', () => {
     expect(installMode(base)).toBe('hidden');
     expect(installMode({ ...base, hasPrompt: true, standalone: true })).toBe('hidden');
     expect(installMode({ ...base, ios: true, standalone: true })).toBe('hidden');
@@ -73,10 +73,10 @@ describe('choix de ce qu’on propose', () => {
   });
 });
 
-describe('« Plus tard »', () => {
+describe('“Later”', () => {
   beforeEach(() => localStorage.clear());
 
-  it(`masque la proposition pendant ${DISMISS_DAYS} jours`, () => {
+  it(`hides the offer for ${DISMISS_DAYS} days`, () => {
     const now = Date.UTC(2026, 10, 29);
     expect(recentlyDismissed(now)).toBe(false);
     dismissInstall(now);
@@ -85,13 +85,13 @@ describe('« Plus tard »', () => {
     expect(recentlyDismissed(now + (DISMISS_DAYS + 1) * DAY)).toBe(false);
   });
 
-  it('ignore une valeur illisible', () => {
+  it('ignores an unreadable value', () => {
     localStorage.setItem(DISMISS_KEY, 'n’importe quoi');
     expect(recentlyDismissed()).toBe(false);
   });
 });
 
-describe('événements du navigateur', () => {
+describe('browser events', () => {
   beforeEach(() => {
     localStorage.clear();
     listenForInstall();
@@ -99,7 +99,7 @@ describe('événements du navigateur', () => {
   });
   afterEach(() => resetInstallForTests());
 
-  it('garde l’événement, bloque la mini-barre et ouvre la fenêtre à la demande', async () => {
+  it('keeps the event, blocks the mini-infobar and opens the prompt on demand', async () => {
     expect(getInstallMode()).toBe('hidden');
     const e = fireInstallPrompt('accepted');
     expect(e.defaultPrevented).toBe(true);
@@ -109,20 +109,20 @@ describe('événements du navigateur', () => {
     expect(getInstallMode()).toBe('hidden');
   });
 
-  it('un refus dans la fenêtre du navigateur ne réutilise pas l’événement', async () => {
+  it('a refusal in the browser prompt does not reuse the event', async () => {
     fireInstallPrompt('dismissed');
     await expect(promptInstall()).resolves.toBe(false);
     expect(getInstallMode()).toBe('hidden');
     await expect(promptInstall()).resolves.toBe(false);
   });
 
-  it('se masque dès que l’appli est installée', () => {
+  it('hides as soon as the app is installed', () => {
     fireInstallPrompt('accepted');
     window.dispatchEvent(new Event('appinstalled'));
     expect(getInstallMode()).toBe('hidden');
   });
 
-  it('se masque après « Plus tard »', () => {
+  it('hides after “Later”', () => {
     fireInstallPrompt('accepted');
     dismissInstall();
     expect(getInstallMode()).toBe('hidden');

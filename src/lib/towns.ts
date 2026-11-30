@@ -1,6 +1,6 @@
-/* Villes traversées, trouvées hors ligne dans une liste embarquée
-   (villes de France d'au moins 1 000 habitants, données GeoNames, CC BY 4.0).
-   La liste (~110 Ko compressés) n'est chargée qu'à l'ouverture d'une carte. */
+/* Towns passed through, looked up offline in a bundled list
+   (French towns with at least 1,000 inhabitants, GeoNames data, CC BY 4.0).
+   The list (~110 KB compressed) is only loaded when a map is opened. */
 import type { RoutePoint } from './route';
 
 export interface Town {
@@ -10,7 +10,7 @@ export interface Town {
   population: number;
 }
 
-/** Décode le format compact [nom, lat·1e3, lon·1e3, population/100, …]. */
+/** Decodes the compact format [name, lat·1e3, lon·1e3, population/100, …]. */
 export function decodeTowns(raw: (string | number)[]): Town[] {
   const out: Town[] = [];
   for (let i = 0; i + 3 < raw.length; i += 4) {
@@ -26,7 +26,7 @@ export function decodeTowns(raw: (string | number)[]): Town[] {
 
 let cache: Promise<Town[]> | null = null;
 
-/** Liste des villes, chargée une seule fois et à la demande. */
+/** Town list, loaded once and on demand. */
 export function loadTowns(): Promise<Town[]> {
   if (!cache) {
     cache = import('../data/towns-fr.json')
@@ -39,12 +39,12 @@ export function loadTowns(): Promise<Town[]> {
   return cache;
 }
 
-/** Rayon (m) dans lequel on considère qu'on traverse la ville : plus large pour une grande ville. */
+/** Radius (m) within which we count as passing through the town: larger for a big town. */
 export function townRadius(population: number): number {
   return Math.min(6000, 600 + 12 * Math.sqrt(population));
 }
 
-/** Villes que le tracé traverse ou frôle, de la plus peuplée à la moins peuplée. */
+/** Towns the track passes through or near, from most to least populated. */
 export function townsAlong(pts: RoutePoint[], towns: Town[]): Town[] {
   if (pts.length < 2 || towns.length === 0) return [];
   const lat0 = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
@@ -93,11 +93,11 @@ export interface TownLabel {
   name: string;
   x: number;
   y: number;
-  /** Texte à droite (start) ou à gauche (end) du point. */
+  /** Text to the right (start) or left (end) of the point. */
   anchor: 'start' | 'end';
 }
 
-/** Garde quelques villes notables, sans que les étiquettes se chevauchent. */
+/** Keeps a few notable towns, without overlapping labels. */
 export function pickLabels(
   towns: Town[],
   project: (lat: number, lon: number) => { x: number; y: number },

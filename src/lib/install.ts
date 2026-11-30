@@ -1,14 +1,14 @@
-/* Proposition d'installer Pollen sur l'écran d'accueil.
+/* Offer to install Pollen on the home screen.
  *
- * - Android / Chrome / Edge : le navigateur envoie `beforeinstallprompt`, qu'on garde de côté
- *   pour afficher la vraie fenêtre d'installation quand l'utilisateur touche « Installer ».
- * - iPhone / iPad : pas d'événement, on explique « Partager → Sur l'écran d'accueil ».
- * - Rien n'est proposé si l'appli tourne déjà installée, ou si l'utilisateur a dit « Plus tard »
- *   il y a moins de 30 jours.
+ * - Android / Chrome / Edge: the browser fires `beforeinstallprompt`, which we keep aside
+ *   to show the real install dialog when the user taps "Install".
+ * - iPhone / iPad: no event, so we explain "Share → Add to Home Screen".
+ * - Nothing is offered if the app is already running installed, or if the user said "Later"
+ *   less than 30 days ago.
  */
 import { useSyncExternalStore } from 'react';
 
-/** Événement non standard de Chromium (absent des types DOM). */
+/** Non-standard Chromium event (missing from the DOM types). */
 export interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform?: string }>;
@@ -19,7 +19,7 @@ export type InstallMode = 'hidden' | 'prompt' | 'ios';
 export const DISMISS_KEY = 'pollen.install.dismissed';
 export const DISMISS_DAYS = 30;
 
-/** Vrai si la page tourne comme appli installée (écran d'accueil). */
+/** True if the page is running as an installed app (home screen). */
 export function isStandalone(win: Window = window): boolean {
   const nav = win.navigator as Navigator & { standalone?: boolean };
   if (nav.standalone === true) return true;
@@ -27,13 +27,13 @@ export function isStandalone(win: Window = window): boolean {
   return ['standalone', 'fullscreen', 'minimal-ui'].some((m) => win.matchMedia(`(display-mode: ${m})`).matches);
 }
 
-/** Vrai sur iPhone, iPod et iPad (y compris l'iPad qui se présente comme un Mac). */
+/** True on iPhone, iPod and iPad (including iPads that identify as a Mac). */
 export function isIos(userAgent: string, maxTouchPoints = 0): boolean {
   if (/iPhone|iPad|iPod/i.test(userAgent)) return true;
   return /Macintosh/i.test(userAgent) && maxTouchPoints > 1;
 }
 
-/** Vrai si l'utilisateur a refusé il y a moins de DISMISS_DAYS jours. */
+/** True if the user declined less than DISMISS_DAYS days ago. */
 export function recentlyDismissed(now = Date.now()): boolean {
   try {
     const raw = localStorage.getItem(DISMISS_KEY);
@@ -45,7 +45,7 @@ export function recentlyDismissed(now = Date.now()): boolean {
   }
 }
 
-/** Quoi proposer, d'après l'état du navigateur. */
+/** What to offer, based on the browser state. */
 export function installMode(opts: {
   standalone: boolean;
   dismissed: boolean;
@@ -59,7 +59,7 @@ export function installMode(opts: {
   return 'hidden';
 }
 
-/* ---------- État partagé (l'événement peut arriver avant l'affichage de React) ---------- */
+/* ---------- Shared state (the event may arrive before React renders) ---------- */
 
 let deferred: BeforeInstallPromptEvent | null = null;
 let installed = false;
@@ -83,12 +83,12 @@ function emit(): void {
   subscribers.forEach((fn) => fn());
 }
 
-/** À appeler une fois au démarrage, avant le rendu, pour ne pas rater `beforeinstallprompt`. */
+/** Call once at startup, before rendering, so `beforeinstallprompt` isn't missed. */
 export function listenForInstall(): void {
   if (listening || typeof window === 'undefined') return;
   listening = true;
   window.addEventListener('beforeinstallprompt', (e) => {
-    // Empêche la mini-barre automatique : on propose l'installation nous-mêmes, au bon endroit.
+    // Prevent the automatic mini-infobar: we offer installation ourselves, in the right place.
     e.preventDefault();
     deferred = e as BeforeInstallPromptEvent;
     emit();
@@ -101,11 +101,11 @@ export function listenForInstall(): void {
   snapshot = compute();
 }
 
-/** Ouvre la fenêtre d'installation du navigateur. Renvoie vrai si l'utilisateur a accepté. */
+/** Opens the browser's install dialog. Returns true if the user accepted. */
 export async function promptInstall(): Promise<boolean> {
   const e = deferred;
   if (!e) return false;
-  // Un événement ne peut servir qu'une fois.
+  // An event can only be used once.
   deferred = null;
   await e.prompt();
   const { outcome } = await e.userChoice;
@@ -114,13 +114,13 @@ export async function promptInstall(): Promise<boolean> {
   return outcome === 'accepted';
 }
 
-/** « Plus tard » : on ne repropose pas avant DISMISS_DAYS jours. */
+/** "Later": don't offer again for DISMISS_DAYS days. */
 export function dismissInstall(now = Date.now()): void {
   dismissed = true;
   try {
     localStorage.setItem(DISMISS_KEY, String(now));
   } catch {
-    /* stockage indisponible : masqué pour cette session seulement */
+    /* storage unavailable: hidden for this session only */
   }
   emit();
 }
@@ -130,7 +130,7 @@ function subscribe(fn: () => void): () => void {
   return () => subscribers.delete(fn);
 }
 
-/** Ce qu'il faut proposer en ce moment. */
+/** What to offer right now. */
 export function getInstallMode(): InstallMode {
   return snapshot;
 }
@@ -139,7 +139,7 @@ export function useInstallMode(): InstallMode {
   return useSyncExternalStore(subscribe, getInstallMode, () => 'hidden');
 }
 
-/** Pour les tests uniquement. */
+/** For tests only. */
 export function resetInstallForTests(): void {
   deferred = null;
   installed = false;

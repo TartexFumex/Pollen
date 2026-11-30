@@ -1,38 +1,43 @@
+import type { LangSetting } from '../i18n';
+
+/** Zone ids are stored with each trip, so they stay in French: sur = safe, attention = caution. */
 export type Zone = 'sur' | 'attention' | 'danger';
 
 export interface Calibration {
-  /** Angle de champ de la caméra sur le grand côté de l'image, en degrés
-   *  (converti en champ horizontal selon l'orientation de l'image avant le calcul). */
+  /** Camera field of view along the long side of the image, in degrees
+   *  (converted to a horizontal field of view for the image orientation before use). */
   hfov: number;
-  /** Hauteur du téléphone au-dessus de la route, en mètres. */
+  /** Height of the phone above the road, in meters. */
   height: number;
-  /** Ligne d'horizon, en fraction de la hauteur de l'image (0 = haut). */
+  /** Horizon line, as a fraction of the image height (0 = top). */
   horizon: number;
-  /** Axe de la voie, en fraction de la largeur de l'image (0 = gauche). */
+  /** Lane center, as a fraction of the image width (0 = left). */
   lane: number;
 }
 
 export interface Settings {
   name: string;
+  /** Interface language: follow the browser ("auto"), or French / English. */
+  lang: LangSetting;
   voice: boolean;
   vibrate: boolean;
   beep: boolean;
-  /** Forcer le mode démo (sans caméra ni GPS). */
+  /** Force demo mode (no camera or GPS). */
   demo: boolean;
   calibrated: boolean;
-  /** « auto » : horizon par les capteurs, hauteur et voie apprises en roulant. « manuel » : valeurs de `calib`. */
+  /** "auto": horizon from the sensors, height and lane learned while driving. "manuel" (manual): values from `calib`. */
   calibMode: 'auto' | 'manuel';
   calib: Calibration;
-  /** Valeurs apprises par l'auto-calibrage, avec le poids (nombre de mesures) accumulé. */
+  /** Values learned by auto-calibration, with the accumulated weight (number of measurements). */
   learned: { height: number | null; lane: number | null; weight: number };
 }
 
 export interface CloseCall {
-  /** Horodatage (ms) du début de l'épisode en zone rouge. */
+  /** Timestamp (ms) when the red-zone episode started. */
   t: number;
-  /** Vitesse en km/h au début de l'épisode. */
+  /** Speed in km/h when the episode started. */
   speed: number;
-  /** Plus petit temps d'écart pendant l'épisode, en secondes. */
+  /** Shortest following time during the episode, in seconds. */
   min: number;
 }
 
@@ -41,13 +46,13 @@ export interface Trip {
   start: number;
   end: number;
   mode: 'camera' | 'demo';
-  /** Secondes passées dans chaque zone, véhicule en mouvement. */
+  /** Seconds spent in each zone while moving. */
   secs: Record<Zone, number>;
-  /** Somme et nombre d'échantillons du temps d'écart (voiture devant détectée). */
+  /** Sum and sample count of the following time (car detected ahead). */
   gapSum: number;
   gapN: number;
   maxSpeed: number;
   events: CloseCall[];
-  /** Tracé GPS compact, coloré par zone (voir lib/route.ts). Absent sur les anciens trajets. */
+  /** Compact GPS route, colored by zone (see lib/route.ts). Missing on older trips. */
   route?: number[];
 }

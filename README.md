@@ -1,97 +1,110 @@
 # Pollen
 
-**Pollen** est une appli web (PWA) qui estime votre **temps de suivi** avec la voiture de devant, uniquement avec la **caméra arrière** et le **GPS** du téléphone. Elle vous aide à respecter la **règle des 2 secondes**.
+**Pollen** is a web app (PWA) that estimates your **following time** behind the car ahead, using only the phone's **rear camera** and **GPS**. It helps you keep to the **2-second rule**.
 
-Votre copilote, c'est Pollen, une petite abeille dont l'humeur suit votre distance :
+Your co-pilot is Pollen, a little bee whose mood follows your distance:
 
-| Humeur | Temps de suivi |
+| Mood | Following time |
 | --- | --- |
-| Gentille | 2 s ou plus |
-| Inquiète | entre 1 et 2 s |
-| Dard sorti | moins de 1 s |
-| Endormie | véhicule à l'arrêt |
+| Happy | 2 s or more |
+| Worried | between 1 and 2 s |
+| Stinger out | less than 1 s |
+| Asleep | vehicle stopped |
 
-> **Sécurité** — Pollen donne une **estimation indicative**. Elle ne remplace ni votre vigilance ni votre jugement, et peut se tromper (lumière, pluie, virages, véhicules hors norme…). Installez et réglez le téléphone **avant** de partir, sur un support fixe. **Ne manipulez jamais le téléphone en conduisant.** Respectez le Code de la route.
+The app is available in **French and English**. It follows the browser language (French for a French browser, English otherwise), and the language can be changed in **Settings**.
 
-## Fonctionnalités
+> **Safety**: Pollen gives an **indicative estimate**. It does not replace your attention or your judgment, and it can be wrong (lighting, rain, bends, unusual vehicles…). Mount and set up the phone **before** you leave, on a fixed holder. **Never handle the phone while driving.** Follow the rules of the road.
 
-- **Détection des véhicules dans le navigateur** avec TensorFlow.js et le modèle COCO-SSD `lite_mobilenet_v2`.
-- **Distance estimée** de deux façons : par la largeur apparente du véhicule (~1,8 m) et par la hauteur du téléphone et la ligne d'horizon.
-- **Vitesse GPS** pour convertir la distance en temps de suivi.
-- **Voix** (Web Speech) pour les annonces.
-- **Vibration et bip** en zone rouge.
-- **Écran toujours allumé** (Wake Lock).
-- **Historique local** des trajets (IndexedDB).
-- **Installation guidée** : choix automatique de la caméra principale, horizon et niveau à bulle donnés par l'accéléromètre et le gyroscope, puis **auto-calibrage en roulant** (hauteur du téléphone et milieu de la voie appris en suivant les voitures). Un **réglage manuel** reste disponible sur une page dédiée.
-- **Carte du trajet** dans le bilan : le tracé GPS coloré par zone, avec quelques villes traversées, trouvées hors ligne dans une liste embarquée des villes de France de plus de 1 000 habitants (`src/data/towns-fr.json`, régénérée par `node scripts/build-towns.mjs`).
-- **Mode démo** sans caméra, pour découvrir l'appli.
-- **PWA installable** qui fonctionne **hors ligne** (le modèle est mis en cache dès la première visite).
+## Features
 
-## Utilisation
+- **Vehicle detection in the browser** with TensorFlow.js and the COCO-SSD `lite_mobilenet_v2` model.
+- **Distance estimated** in two ways: from the apparent width of the vehicle (~1.8 m), and from the phone height and the horizon line.
+- **GPS speed** to turn the distance into a following time.
+- **Voice** announcements (Web Speech), in the interface language.
+- **Vibration and beep** in the red zone.
+- **Screen kept on** (Wake Lock).
+- **Local trip history** (IndexedDB).
+- **Guided setup**: automatic choice of the main camera, horizon and spirit level from the accelerometer and gyroscope, then **auto-calibration while driving** (phone height and lane center learned by following cars). A **manual setup** page is still available.
+- **Trip map** in the summary: the GPS route colored by zone, with a few towns passed through, found offline in a bundled list of French towns with more than 1,000 inhabitants (`src/data/towns-fr.json`, regenerated with `node scripts/build-towns.mjs`).
+- **Demo mode** without a camera, to try the app.
+- **French and English** interface (`src/i18n/`), bundled in the app so it works offline.
+- **Installable PWA** that works **offline** (the model is cached on the first visit).
 
-1. Sur le téléphone, ouvrez **https://tartexfumex.github.io/Pollen/** (HTTPS obligatoire pour la caméra et le GPS).
-2. Menu du navigateur → **« Ajouter à l'écran d'accueil »**.
-3. Fixez le téléphone sur un support, caméra arrière vers la route.
-4. Suivez l'**installation guidée** jusqu'à ce que le niveau soit vert. Pendant les premières minutes, l'appli finit de se régler toute seule.
-5. **Démarrez**, puis ne touchez plus au téléphone.
+## Usage
 
-## Calibrage automatique
+1. On the phone, open **https://tartexfumex.github.io/Pollen/** (HTTPS is required for the camera and GPS).
+2. Browser menu → **"Add to Home Screen"**.
+3. Mount the phone on a holder, rear camera facing the road.
+4. Follow the **guided setup** until the level turns green. During the first few minutes, the app finishes tuning itself.
+5. **Start**, then leave the phone alone.
 
-- **Horizon** : calculé à partir du vecteur gravité (`deviceorientation` / `devicemotion`) et de la focale, y compris si le téléphone est un peu penché ou en paysage.
-- **Hauteur du téléphone** : pour une voiture posée sur la route, l'écart sous l'horizon divisé par la largeur à l'image vaut hauteur ÷ 1,8 m, quelle que soit la distance ou la focale. La médiane de centaines de mesures donne la hauteur ; l'apprentissage est validé quand les mesures sont cohérentes (écart médian < 12 %) et prises à plusieurs distances. Les tests vérifient une erreur inférieure à 5 % sur des données simulées bruitées.
-- **Champ de la caméra** : 69° sur le grand côté par défaut (caméra principale 24–28 mm équivalent), converti selon l'orientation de l'image. C'est la principale source d'incertitude restante (environ ±5 % sur la distance) ; la mesure avec une voiture garée à distance connue, dans le réglage manuel, la supprime.
+## Automatic calibration
 
-## Technique
+- **Horizon**: computed from the gravity vector (`deviceorientation` / `devicemotion`) and the focal length, even when the phone is slightly tilted or in landscape.
+- **Phone height**: for a car on the road, the gap below the horizon divided by its width in the image equals height ÷ 1.8 m, whatever the distance or focal length. The median of hundreds of measurements gives the height; learning is accepted when the measurements agree (median deviation < 12 %) and come from several distances. The tests check an error below 5 % on noisy simulated data.
+- **Camera field of view**: 69° along the long side by default (24–28 mm equivalent main camera), converted for the image orientation. This is the main remaining source of uncertainty (about ±5 % on the distance); measuring with a car parked at a known distance, in manual setup, removes it.
 
-- **React 19** + **TypeScript**, compilé avec **Vite**
-- **vite-plugin-pwa** (Workbox) : manifeste, service worker, cache hors ligne, mise à jour automatique
-- **TensorFlow.js** + **COCO-SSD** `lite_mobilenet_v2` (paquets npm intégrés au bundle)
-- API du navigateur : **Web Speech**, **Geolocation**, **Wake Lock**, **IndexedDB**
+## Languages
 
-## Développement
+- Strings live in `src/i18n/fr.ts` (reference) and `src/i18n/en.ts`, which must have the same shape (checked by TypeScript and by `test/i18n.test.ts`).
+- `src/i18n/index.ts` picks the language: the **Settings** choice (`auto`, `fr` or `en`, saved with the other settings), otherwise the first French or English entry in the browser languages, otherwise English. It also sets `<html lang>`.
+- Numbers, dates and times follow the language (`1,5` / `1.5`, `21 h 04` / `9:04 PM`), and so does the voice.
+- To add a language: copy `en.ts`, translate it, and add it to `LANGS` and to `LANG_NAMES` in `src/screens/Settings.tsx`.
+- Stored values keep their French ids (zones `sur` / `attention` / `danger`, calibration mode `manuel`) so existing histories stay readable.
+- The web app manifest (`vite.config.ts`) can only have one language and stays in French.
+
+## Tech stack
+
+- **React 19** + **TypeScript**, built with **Vite**
+- **vite-plugin-pwa** (Workbox): manifest, service worker, offline cache, automatic updates
+- **TensorFlow.js** + **COCO-SSD** `lite_mobilenet_v2` (npm packages bundled with the app)
+- Browser APIs: **Web Speech**, **Geolocation**, **Wake Lock**, **IndexedDB**
+
+## Development
 
 ```sh
 npm install
 npm run dev       # http://localhost:5173/Pollen/
-npm run build     # génère dist/
-npm run preview   # sert dist/ en local
-npm test          # tests unitaires (Vitest)
-npm run test:e2e  # tests de bout en bout (Playwright, mobile et ordinateur)
+npm run build     # builds dist/
+npm run preview   # serves dist/ locally
+npm test          # unit tests (Vitest)
+npm run test:e2e  # end-to-end tests (Playwright, mobile and desktop)
 ```
 
-Avant le premier `npm run test:e2e`, installer le navigateur : `npx playwright install chromium`.
-Les tests unitaires (`test/`) couvrent le calcul de distance, le choix de la voiture de devant, le calibrage, la simulation du mode démo, les formats et le stockage. Les tests de bout en bout (`e2e/`) jouent un trajet complet en mode démo dans un vrai navigateur.
+Before the first `npm run test:e2e`, install the browser: `npx playwright install chromium`.
+The unit tests (`test/`) cover the distance computation, picking the car ahead, calibration, the demo-mode simulation, formats, languages and storage. The end-to-end tests (`e2e/`) play a full trip in demo mode in a real browser, in French and in English.
 
-La caméra fonctionne sur `localhost`. Pour tester sur un téléphone, `npm run dev -- --host` expose le serveur sur le réseau local, mais la caméra exige HTTPS : préférez le site déployé.
+The camera works on `localhost`. To test on a phone, `npm run dev -- --host` exposes the server on the local network, but the camera requires HTTPS: use the deployed site instead.
 
-## Fichiers
+## Files
 
 ```
-index.html             point d'entrée Vite
-vite.config.ts         config Vite + PWA (base /Pollen/, cache Workbox)
-src/main.tsx           démarrage React
-src/App.tsx            application et navigation entre écrans
-src/screens/*.tsx      écrans
-src/components/*.tsx   composants (dont l'abeille Pollen)
-src/lib/*.ts           détection, calcul, stockage IndexedDB, voix,
-                       dessin de Pollen, formatage, types
-public/icons/          icônes de l'appli
-test/                  tests unitaires (Vitest)
-e2e/                   tests de bout en bout (Playwright)
-.github/workflows/     déploiement (deploy.yml) et CI des PR (ci.yml) :
-                       types, tests unitaires, build, tests de bout en bout
+index.html             Vite entry point
+vite.config.ts         Vite + PWA config (base /Pollen/, Workbox cache)
+src/main.tsx           React startup
+src/App.tsx            app and navigation between screens
+src/screens/*.tsx      screens
+src/components/*.tsx   components (including Pollen the bee)
+src/i18n/              French and English strings, language choice
+src/lib/*.ts           detection, computation, IndexedDB storage, voice,
+                       Pollen drawing, formatting, types
+public/icons/          app icons
+test/                  unit tests (Vitest)
+e2e/                   end-to-end tests (Playwright)
+.github/workflows/     deployment (deploy.yml) and PR CI (ci.yml):
+                       types, unit tests, build, end-to-end tests
 ```
 
-## Déploiement
+## Deployment
 
-Automatique via **GitHub Actions** à chaque push sur `main` (`.github/workflows/deploy.yml` : tests, build, tests de bout en bout puis publication de `dist/`).
+Automatic through **GitHub Actions** on every push to `main` (`.github/workflows/deploy.yml`: tests, build, end-to-end tests, then publishing `dist/`).
 
-Une seule fois : **Settings → Pages → Source : « GitHub Actions »**.
+Once only: **Settings → Pages → Source: "GitHub Actions"**.
 
-Le service worker est régénéré à chaque build et se met à jour tout seul (`registerType: 'autoUpdate'`).
+The service worker is regenerated on every build and updates itself (`registerType: 'autoUpdate'`).
 
-## Vie privée
+## Privacy
 
-Rien n'est envoyé : les images de la caméra, la position GPS et l'historique **restent sur le téléphone**. Les seuls téléchargements sont l'appli elle-même (TensorFlow.js compris) et les poids du modèle de détection.
+Nothing is sent: camera images, GPS position and history **stay on the phone**. The only downloads are the app itself (including TensorFlow.js) and the detection model weights.
 
-Les noms et positions des villes viennent de [GeoNames](https://www.geonames.org/) (licence CC BY 4.0), via le paquet `all-the-cities`.
+Town names and positions come from [GeoNames](https://www.geonames.org/) (CC BY 4.0 license), through the `all-the-cities` package.

@@ -1,5 +1,5 @@
-/* Moteur de conduite : caméra (ou simulation), détection, GPS, calcul du temps d'écart,
-   humeur de Pollen, alertes et bilan du trajet. Indépendant de React. */
+/* Driving engine: camera (or simulation), detection, GPS, following-time computation,
+   Pollen's mood, alerts and trip summary. Independent of React. */
 import { detect, detectorReady, estimateDistance, focalPx, loadDetector, pickLead, type Detection } from './detector';
 import { AutoCalibrator, blendLearned, type LearnedCalib } from './autocalib';
 import { horizontalFov, openMainCamera } from './camera';
@@ -7,6 +7,7 @@ import { horizonAt, horizonFromDown, screenAngle, TiltSensor, type Horizon } fro
 import { RouteRecorder, zoneCode } from './route';
 import type { Calibration, Settings, Trip, Zone } from './types';
 import type { Mood } from './pollenSvg';
+import { t } from '../i18n';
 import { beep, buzz, hush, say } from './voice';
 
 export type DriveZone = Zone | 'dodo' | 'wait';
@@ -14,9 +15,9 @@ export type DemoScenario = 'auto' | Zone;
 
 export interface DriveView {
   mode: 'camera' | 'demo';
-  /** Message affiché par-dessus l'image (chargement, problème). */
+  /** Message shown over the image (loading, problem). */
   status: string | null;
-  /** Raison du passage en mode démo, le cas échéant. */
+  /** Why the engine switched to demo mode, if it did. */
   fallback: string | null;
   speedKmh: number | null;
   distance: number | null;
@@ -26,32 +27,15 @@ export interface DriveView {
   mood: Mood;
   message: string;
   fps: number;
-  /** Avancement de l'auto-calibrage (0 → 1), ou null s'il est terminé ou désactivé. */
+  /** Auto-calibration progress (0 → 1), or null when finished or disabled. */
   calibProgress: number | null;
-  /** Roulis du téléphone en degrés, si les capteurs répondent. */
+  /** Phone roll in degrees, if the sensors respond. */
   roll: number | null;
 }
 
 const MOVING_KMH = 8;
 const DEMO_CALIB: Calibration = { hfov: 65, height: 1.25, horizon: 0.42, lane: 0.5 };
 const SEVERITY: Record<DriveZone, number> = { wait: 0, dodo: 0, sur: 1, attention: 2, danger: 3 };
-
-const MESSAGES = {
-  wait: "J'attends le signal GPS…",
-  dodo: "À l'arrêt. Je fais une petite sieste.",
-  surLead: 'Parfait, on butine tranquille.',
-  surFree: 'Route dégagée, je surveille.',
-  attention: 'Hmm… lève un peu le pied.',
-  danger: 'Trop près ! Recule, sinon je pique.',
-};
-
-// Phrases parlées : moins de 6 mots.
-const SPOKEN = {
-  start: 'On décolle, je surveille !',
-  sur: 'Parfait, on butine.',
-  attention: 'Lève un peu le pied.',
-  danger: 'Trop près, recule !',
-};
 
 export interface EngineElements {
   video: HTMLVideoElement;
@@ -117,7 +101,7 @@ export class DriveEngine {
       hasLead: false,
       zone: 'wait',
       mood: 'sur',
-      message: MESSAGES.wait,
+      message: t.engine.wait,
       fps: 0,
       calibProgress: null,
       roll: null,
@@ -138,18 +122,18 @@ export class DriveEngine {
           return;
         }
       } catch {
-        this.toDemo("Caméra indisponible : je passe en mode démo.");
+        this.toDemo(t.engine.noCamera);
       }
     }
     if (!this.running) return;
     if (this.mode === 'camera') {
-      this.emit({ status: 'Je charge mes yeux… (détection des voitures)' }, true);
+      this.emit({ status: t.engine.loading }, true);
       try {
         await loadDetector();
         this.emit({ status: null }, true);
       } catch {
         this.stopCamera();
-        this.toDemo('Détection indisponible (ouvre l\'appli une fois avec du réseau). Mode démo.');
+        this.toDemo(t.engine.noDetector);
       }
     }
     if (!this.running) return;
@@ -157,7 +141,7 @@ export class DriveEngine {
       this.startGps();
       this.tilt.start();
     }
-    this.speak(SPOKEN.start, true);
+    this.speak(t.engine.spoken.start, true);
     this.lastTick = performance.now();
     void this.loop();
   }
@@ -188,7 +172,7 @@ export class DriveEngine {
     this.sim.scenario = s;
   }
 
-  /* ---------- Capteurs ---------- */
+  /* ---------- Sensors ---------- */
 
   private async startCamera(): Promise<void> {
     this.stream = (await openMainCamera()).stream;
@@ -229,7 +213,7 @@ export class DriveEngine {
         }
       },
       () => {
-        /* GPS refusé ou indisponible : on reste en attente */
+        /* GPS denied or unavailable: keep waiting */
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
     );
@@ -247,7 +231,7 @@ export class DriveEngine {
     }
   }
 
-  /* ---------- Boucle ---------- */
+  /* ---------- Loop ---------- */
 
   private async loop(): Promise<void> {
     while (this.running) {
@@ -293,14 +277,14 @@ export class DriveEngine {
     }
   }
 
-  /** Ce que l'auto-calibrage a appris sur ce trajet (null en mode manuel ou démo). */
+  /** What auto-calibration learned on this trip (null in manual or demo mode). */
   learned(): LearnedCalib | null {
     if (this.trip.mode !== 'camera' || this.settings.calibMode !== 'auto') return null;
     return this.auto.result;
   }
 
-  /** Calibrage à utiliser pour cette image : champ adapté à l'orientation, horizon des capteurs,
-   *  hauteur et voie apprises. */
+  /** Calibration for this frame: field of view adjusted to the orientation, horizon from the sensors,
+   *  learned height and lane. */
   private liveCalib(W: number, H: number): { calib: Calibration; horizon: Horizon | null } {
     const base = this.settings.calib;
     const hfov = horizontalFov(base.hfov, W, H);
@@ -309,7 +293,7 @@ export class DriveEngine {
     const horizon = this.tilt.available ? horizonFromDown(this.tilt.down!, screenAngle(), W, H, focalPx(W, hfov)) : null;
     const prev = this.settings.learned;
     const now = this.auto.result;
-    // Les mesures de ce trajet comptent dès qu'elles sont assez nombreuses, mélangées à l'acquis.
+    // This trip's measurements count once there are enough of them, blended with what was already learned.
     const w = now.samples >= 30 && now.height !== null ? now.samples : 0;
     const height = w ? blendLearned(prev.height, prev.weight, now.height!, w) : prev.height ?? base.height;
     const lane = w && now.lane !== null ? blendLearned(prev.lane, prev.weight, now.lane, w) : prev.lane ?? base.lane;
@@ -323,7 +307,7 @@ export class DriveEngine {
 
     const lead = pickLead(dets, W, H, calib.lane);
     if (lead) {
-      // Horizon à l'abscisse de la voiture (le téléphone peut être un peu penché).
+      // Horizon at the car's x position (the phone may be slightly tilted).
       const cx = lead.x + lead.w / 2;
       const c = horizon ? { ...calib, horizon: horizonAt(horizon, cx, W) / H } : calib;
       const raw = estimateDistance(lead, W, H, c);
@@ -340,7 +324,7 @@ export class DriveEngine {
     const hasLead = this.distS !== null;
     const gap = moving && hasLead ? this.distS! / speed! : null;
 
-    // Auto-calibrage : uniquement en roulant franchement, avec un horizon mesuré.
+    // Auto-calibration: only when clearly moving, with a measured horizon.
     if (lead && horizon && kmh !== null && kmh >= 20) {
       this.auto.add(lead, W, H, horizonAt(horizon, lead.x + lead.w / 2, W), now);
     }
@@ -353,7 +337,7 @@ export class DriveEngine {
 
     this.updateZone(target, now);
 
-    // Bilan
+    // Trip summary
     if (kmh !== null) this.trip.maxSpeed = Math.max(this.trip.maxSpeed, kmh);
     const z = this.zone;
     this.route.mark(moving ? zoneCode(z) : 0);
@@ -373,10 +357,10 @@ export class DriveEngine {
 
     const mood: Mood = z === 'wait' ? 'sur' : z;
     const message =
-      z === 'wait' ? MESSAGES.wait
-      : z === 'dodo' ? MESSAGES.dodo
-      : z === 'sur' ? (hasLead ? MESSAGES.surLead : MESSAGES.surFree)
-      : MESSAGES[z];
+      z === 'wait' ? t.engine.wait
+      : z === 'dodo' ? t.engine.dodo
+      : z === 'sur' ? (hasLead ? t.engine.surLead : t.engine.surFree)
+      : t.engine[z];
     const fps = this.frames.length / 2;
     const learning = this.mode === 'camera' && this.settings.calibMode === 'auto' && !this.settings.learned.weight;
     const r = this.auto.result;
@@ -402,15 +386,15 @@ export class DriveEngine {
       this.trip.events.push({ t: Date.now(), speed: Math.round((this.speedMs ?? 0) * 3.6), min: Infinity });
       this.alertDanger(now);
     } else if (target === 'attention' && prev === 'sur') {
-      this.speak(SPOKEN.attention);
+      this.speak(t.engine.spoken.attention);
     } else if (target === 'sur' && (prev === 'attention' || prev === 'danger')) {
-      this.speak(SPOKEN.sur);
+      this.speak(t.engine.spoken.sur);
     }
   }
 
   private alertDanger(now: number): void {
     this.lastDangerAlert = now;
-    this.speak(SPOKEN.danger, true);
+    this.speak(t.engine.spoken.danger, true);
     if (this.settings.beep && !this.muted) beep();
     if (this.settings.vibrate) buzz();
   }
@@ -426,17 +410,17 @@ export class DriveEngine {
   private emit(patch: Partial<DriveView>, immediate = false): void {
     this.view = { ...this.view, ...patch };
     const now = performance.now();
-    // Rappels périodiques : danger qui dure, et félicitations de temps en temps.
+    // Periodic reminders: lasting danger, and praise now and then.
     if (this.running && this.zone === 'danger' && now - this.lastDangerAlert > 5000) this.alertDanger(now);
     if (this.running && this.zone === 'sur' && this.view.hasLead && now - this.zoneSince > 240000 && now - this.lastSpoken > 240000) {
-      this.speak(SPOKEN.sur);
+      this.speak(t.engine.spoken.sur);
     }
     if (!immediate && now - this.lastEmit < 100) return;
     this.lastEmit = now;
     this.onUpdate(this.view);
   }
 
-  /* ---------- Dessin du cadre autour de la voiture ---------- */
+  /* ---------- Box drawn around the car ---------- */
 
   private drawOverlay(lead: Detection | null, W: number, H: number, z: DriveZone): void {
     const c = this.els.overlay;
@@ -473,7 +457,7 @@ export class DriveEngine {
   }
 }
 
-/* ---------- Simulation (mode démo) ---------- */
+/* ---------- Simulation (demo mode) ---------- */
 
 interface Phase {
   gap: number;
@@ -504,7 +488,7 @@ export class DemoSim {
   private east = 0;
   private north = 0;
 
-  /** Position simulée : une route de campagne qui serpente (coordonnées fictives). */
+  /** Simulated position: a winding country road (made-up coordinates). */
   get lat(): number {
     return DEMO_ORIGIN.lat + this.north / 110540;
   }
@@ -572,7 +556,7 @@ export class DemoSim {
     ctx.fillRect(0, 0, W, yh);
     ctx.fillStyle = '#1C1C1E';
     ctx.fillRect(0, yh, W, H - yh);
-    // Route
+    // Road
     ctx.fillStyle = '#2E2E32';
     ctx.beginPath();
     ctx.moveTo(cx, yh);
@@ -580,7 +564,7 @@ export class DemoSim {
     ctx.lineTo(px(-5.4, zNear), H);
     ctx.closePath();
     ctx.fill();
-    // Marquages
+    // Lane markings
     ctx.fillStyle = 'rgba(245,245,240,.55)';
     const off = this.travelled % 12;
     for (const X of [-1.75, 1.75]) {
@@ -605,7 +589,7 @@ export class DemoSim {
       ctx.fill();
     }
 
-    // Voiture de devant
+    // Car ahead
     const d = this.detection(W, H, c);
     if (!d) return;
     const { x, y, w, h } = d;
@@ -632,7 +616,7 @@ export class DemoSim {
   }
 }
 
-/* ---------- Utilitaires ---------- */
+/* ---------- Utilities ---------- */
 
 export function fitCanvas(c: HTMLCanvasElement): void {
   const dpr = Math.min(2, window.devicePixelRatio || 1);

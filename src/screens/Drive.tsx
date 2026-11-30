@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { Pollen } from '../components/Pollen';
 import type { LearnedCalib } from '../lib/autocalib';
 import { DriveEngine, type DemoScenario, type DriveView } from '../lib/engine';
@@ -13,7 +14,7 @@ interface Props {
 
 const ZONE_COLOR = { sur: 'var(--safe)', attention: 'var(--warn)', danger: 'var(--danger)', dodo: 'var(--muted)', wait: 'var(--muted)' };
 
-/** Position du curseur sur la jauge (segments 1 / 1 / 1,4). */
+/** Marker position on the gauge (segments 1 / 1 / 1.4). */
 function markerPct(gap: number | null): number {
   if (gap === null) return 100 * (2.7 / 3.4);
   const unit = 100 / 3.4;
@@ -43,7 +44,7 @@ export function Drive({ settings, offlineReady, onStop }: Props) {
       engine.stop();
       engineRef.current = null;
     };
-    // Le moteur vit le temps de l'écran de conduite.
+    // The engine lives as long as the driving screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -71,10 +72,10 @@ export function Drive({ settings, offlineReady, onStop }: Props) {
   const demo = (v?.mode ?? (settings.demo ? 'demo' : 'camera')) === 'demo';
   const gapText = v?.gap != null ? `${fmt1(v.gap)} s` : '—';
   const sub =
-    zone === 'dodo' ? ['à l’arrêt', 'objectif 2 s']
-    : zone === 'wait' ? ['en attente', 'du GPS']
-    : !v?.hasLead ? ['aucune voiture', 'devant']
-    : ['d’écart', 'objectif 2 s'];
+    zone === 'dodo' ? t.drive.sub.dodo
+    : zone === 'wait' ? t.drive.sub.wait
+    : !v?.hasLead ? t.drive.sub.noLead
+    : t.drive.sub.gap;
 
   return (
     <section id="drive" className="screen" style={{ ['--zone' as string]: ZONE_COLOR[zone] }}>
@@ -93,25 +94,25 @@ export function Drive({ settings, offlineReady, onStop }: Props) {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34D399" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M20 6 9 17l-5-5" />
                 </svg>
-                Hors ligne
+                {t.drive.offline}
               </span>
             )}
             {v?.calibProgress != null && (
-              <span className="chip" title="Pollen mesure la hauteur du téléphone et ta voie en suivant les voitures">
-                Réglage auto {fmt0(v.calibProgress * 100)} %
+              <span className="chip" title={t.drive.autoCalibHint}>
+                {t.drive.autoCalib(fmt0(v.calibProgress * 100))}
               </span>
             )}
-            {v?.roll != null && Math.abs(v.roll) > 5 && <span className="chip chip-warn">Téléphone penché</span>}
-            <span className="chip">{demo ? 'Démo' : `${fmt0(v?.fps ?? 0)} img/s`}</span>
+            {v?.roll != null && Math.abs(v.roll) > 5 && <span className="chip chip-warn">{t.drive.tilted}</span>}
+            <span className="chip">{demo ? t.drive.demo : t.drive.fps(fmt0(v?.fps ?? 0))}</span>
           </div>
         </div>
         {v?.status && <div className="status-msg" role="status">{v.status}</div>}
         {v?.fallback && !v.status && <div className="status-msg fallback" role="status">{v.fallback}</div>}
         {demo && (
-          <div className="demo-bar" role="group" aria-label="Scénario de démo">
+          <div className="demo-bar" role="group" aria-label={t.drive.scenarios}>
             {(['auto', 'sur', 'attention', 'danger'] as DemoScenario[]).map((s) => (
               <button key={s} type="button" aria-pressed={scenario === s} onClick={() => pick(s)}>
-                {s === 'auto' ? 'Auto' : s === 'sur' ? 'Sûr' : s === 'attention' ? 'Attention' : 'Danger'}
+                {t.drive.scenario[s]}
               </button>
             ))}
           </div>
@@ -121,7 +122,7 @@ export function Drive({ settings, offlineReady, onStop }: Props) {
       <div className="panel">
         <div className="talk">
           <Pollen mood={v?.mood ?? 'sur'} />
-          <div className="bubble" aria-live="polite">{v?.message ?? 'On décolle, je surveille !'}</div>
+          <div className="bubble" aria-live="polite">{v?.message ?? t.engine.spoken.start}</div>
         </div>
         <div className="gapline">
           <span className="big num">{gapText}</span>
@@ -139,16 +140,16 @@ export function Drive({ settings, offlineReady, onStop }: Props) {
             <div className="marker" style={{ left: `${markerPct(v?.hasLead ? v.gap : null)}%`, opacity: v?.gap != null || zone === 'sur' ? 1 : 0.3 }} />
           </div>
           <div className="legend">
-            <span>Danger · 1 s</span>
-            <span>Attention · 2 s</span>
-            <span>Sûr</span>
+            {t.drive.legend.map((l) => (
+              <span key={l}>{l}</span>
+            ))}
           </div>
         </div>
         <div className="actions">
           <button type="button" className="btn btn-ghost" onClick={stop}>
-            Arrêter le trajet
+            {t.drive.stop}
           </button>
-          <button type="button" className="icon-btn" aria-pressed={muted} aria-label={muted ? 'Réactiver la voix' : 'Couper la voix'} onClick={toggleMute}>
+          <button type="button" className="icon-btn" aria-pressed={muted} aria-label={muted ? t.drive.unmute : t.drive.mute} onClick={toggleMute}>
             {muted ? (
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M11 5 6 9H2v6h4l5 4V5z" />

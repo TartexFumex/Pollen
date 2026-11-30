@@ -3,6 +3,7 @@ import type { Settings, Trip } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
   name: '',
+  lang: 'auto',
   voice: true,
   vibrate: true,
   beep: true,
@@ -35,11 +36,11 @@ export function saveSettings(s: Settings): void {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   } catch {
-    /* stockage indisponible : réglages gardés pour la session */
+    /* storage unavailable: settings kept for this session */
   }
 }
 
-/* ---------- Historique des trajets (IndexedDB, repli en mémoire) ---------- */
+/* ---------- Trip history (IndexedDB, in-memory fallback) ---------- */
 
 const DB_NAME = 'pollen';
 const STORE = 'trips';
@@ -73,7 +74,7 @@ function tx<T>(db: IDBDatabase, mode: IDBTransactionMode, fn: (s: IDBObjectStore
   });
 }
 
-/** Tous les trajets, du plus récent au plus ancien. */
+/** All trips, newest first. */
 export async function listTrips(): Promise<Trip[]> {
   const db = await openDb();
   let all: Trip[] = memory;
@@ -94,7 +95,7 @@ export async function addTrip(trip: Trip): Promise<Trip> {
       const id = await tx<IDBValidKey>(db, 'readwrite', (s) => s.add(trip));
       return { ...trip, id: Number(id) };
     } catch {
-      /* repli mémoire */
+      /* in-memory fallback */
     }
   }
   const saved = { ...trip, id: Date.now() };
@@ -109,12 +110,12 @@ export async function clearTrips(): Promise<void> {
     try {
       await tx(db, 'readwrite', (s) => s.clear());
     } catch {
-      /* rien */
+      /* nothing to do */
     }
   }
 }
 
-/** Supprime un seul trajet de l'historique. */
+/** Deletes a single trip from the history. */
 export async function deleteTrip(id: number): Promise<void> {
   memory = memory.filter((t) => t.id !== id);
   const db = await openDb();
@@ -122,12 +123,12 @@ export async function deleteTrip(id: number): Promise<void> {
     try {
       await tx(db, 'readwrite', (s) => s.delete(id));
     } catch {
-      /* rien */
+      /* nothing to do */
     }
   }
 }
 
-/** Remet un trajet supprimé (annulation), avec le même identifiant. */
+/** Puts a deleted trip back (undo), with the same id. */
 export async function restoreTrip(trip: Trip): Promise<void> {
   const db = await openDb();
   if (db) {
@@ -135,7 +136,7 @@ export async function restoreTrip(trip: Trip): Promise<void> {
       await tx(db, 'readwrite', (s) => s.put(trip));
       return;
     } catch {
-      /* repli mémoire */
+      /* in-memory fallback */
     }
   }
   memory = [...memory.filter((t) => t.id !== trip.id), trip];

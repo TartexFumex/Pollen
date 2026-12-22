@@ -110,6 +110,8 @@ export const en: Messages = {
     autoCalibHint: 'Pollen measures the phone height and your lane by following cars',
     autoCalib: (pct) => `Auto setup ${pct}%`,
     tilted: 'Phone tilted',
+    night: 'Night',
+    nightHint: 'It’s dark: Pollen also spots the car ahead by its tail lights',
     demo: 'Demo',
     fps: (n) => `${n} fps`,
     scenarios: 'Demo scenario',

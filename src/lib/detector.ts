@@ -10,6 +10,8 @@ export interface Detection {
   w: number;
   h: number;
   score: number;
+  /** Seen only by its tail lights, at night: the width comes from their spacing, the wheels are not measured. */
+  lights?: boolean;
 }
 
 export type DetectSource = HTMLVideoElement | HTMLCanvasElement | HTMLImageElement;
@@ -86,6 +88,7 @@ export function estimateDistance(d: Detection, W: number, H: number, c: Calibrat
   const f = focalPx(W, c.hfov);
   const cut = d.x < 2 || d.x + d.w > W - 2; // cut off by the edge: width unreliable
   const byWidth = (f * (WIDTHS[d.cls] ?? 1.8)) / d.w;
+  if (d.lights) return byWidth;
   const below = d.y + d.h - c.horizon * H;
   const byGround = below > 4 ? (f * c.height) / below : null;
   if (byGround !== null) {

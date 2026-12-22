@@ -19,6 +19,7 @@ The app is available in **French and English**. It follows the browser language 
 
 - **Vehicle detection in the browser** with TensorFlow.js and the COCO-SSD `lite_mobilenet_v2` model.
 - **Distance estimated** in two ways: from the apparent width of the vehicle (~1.8 m), and from the phone height and the horizon line.
+- **Night detection**: when it gets dark, the car ahead is also found by its two red tail lights.
 - **GPS speed** to turn the distance into a following time.
 - **Voice** announcements (Web Speech), in the interface language.
 - **Vibration and beep** in the red zone.
@@ -43,6 +44,17 @@ The app is available in **French and English**. It follows the browser language 
 - **Horizon**: computed from the gravity vector (`deviceorientation` / `devicemotion`) and the focal length, even when the phone is slightly tilted or in landscape.
 - **Phone height**: for a car on the road, the gap below the horizon divided by its width in the image equals height ÷ 1.8 m, whatever the distance or focal length. The median of hundreds of measurements gives the height; learning is accepted when the measurements agree (median deviation < 12 %) and come from several distances. The tests check an error below 5 % on noisy simulated data.
 - **Camera field of view**: 69° along the long side by default (24–28 mm equivalent main camera), converted for the image orientation. This is the main remaining source of uncertainty (about ±5 % on the distance); measuring with a car parked at a known distance, in manual setup, removes it.
+
+## Night detection
+
+At night the body of the car disappears and COCO-SSD often misses it. `src/lib/lights.ts` backs it up:
+
+- **Day or night**: median brightness of the image above the horizon, with two thresholds so it does not flicker at dusk. The driving screen then shows "Night".
+- **Tail lights**: red blobs around the horizon, paired when they have the same height and size, sit about 0.85 m above the road and are in our lane. Traffic lights, headlights, orange street lamps and reflections on a wet road are filtered out.
+- **Distance**: from the spacing of the lights, 1.4 m on average for a car.
+- **Confirmation**: a pair must be followed for 0.6 s (1.2 s when closer than 15 m) before it counts. When COCO-SSD sees the vehicle too, its box is used.
+
+Limits: a vehicle with a single light (motorcycle, broken lamp) is not found this way, a truck or van with wider-set lights looks closer than it is, and beyond about 50 m the lights blur together.
 
 ## Languages
 
@@ -72,7 +84,7 @@ npm run test:e2e  # end-to-end tests (Playwright, mobile and desktop)
 ```
 
 Before the first `npm run test:e2e`, install the browser: `npx playwright install chromium`.
-The unit tests (`test/`) cover the distance computation, picking the car ahead, calibration, the demo-mode simulation, formats, languages and storage. The end-to-end tests (`e2e/`) play a full trip in demo mode in a real browser, in French and in English.
+The unit tests (`test/`) cover the distance computation, picking the car ahead, tail lights at night, calibration, the demo-mode simulation, formats, languages and storage. The end-to-end tests (`e2e/`) play a full trip in demo mode in a real browser, in French and in English.
 
 The camera works on `localhost`. To test on a phone, `npm run dev -- --host` exposes the server on the local network, but the camera requires HTTPS: use the deployed site instead.
 

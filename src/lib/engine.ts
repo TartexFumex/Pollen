@@ -3,6 +3,7 @@
 import { detect, detectorReady, estimateDistance, focalPx, loadDetector, pickLead, type Detection } from './detector';
 import { AutoCalibrator, blendLearned, type LearnedCalib } from './autocalib';
 import { horizontalFov, openMainCamera } from './camera';
+import { mergeNight, NightVision, type View } from './lights';
 import { horizonAt, horizonFromDown, screenAngle, TiltSensor, type Horizon } from './sensors';
 import { RouteRecorder, zoneCode } from './route';
 import type { Calibration, Settings, Trip, Zone } from './types';
@@ -31,6 +32,8 @@ export interface DriveView {
   calibProgress: number | null;
   /** Phone roll in degrees, if the sensors respond. */
   roll: number | null;
+  /** Night: the car ahead is also looked for by its tail lights. */
+  night: boolean;
 }
 
 const MOVING_KMH = 8;
@@ -55,6 +58,7 @@ export class DriveEngine {
   private sim = new DemoSim();
   private tilt = new TiltSensor();
   private auto = new AutoCalibrator();
+  private nightVision = new NightVision();
   private route = new RouteRecorder();
   private muted = false;
 
@@ -105,6 +109,7 @@ export class DriveEngine {
       fps: 0,
       calibProgress: null,
       roll: null,
+      night: false,
     };
   }
 
@@ -249,7 +254,7 @@ export class DriveEngine {
           H = v.videoHeight;
           ({ calib, horizon } = this.liveCalib(W, H));
           try {
-            dets = detectorReady() ? await detect(v) : [];
+            dets = await this.look(v, W, H, calib, horizon, now);
           } catch {
             dets = [];
           }
@@ -275,6 +280,16 @@ export class DriveEngine {
       while (this.frames.length && this.frames[0] < performance.now() - 2000) this.frames.shift();
       await nextFrame();
     }
+  }
+
+  /** Vehicles in the camera image. At night, COCO-SSD is backed up by the tail lights. */
+  private async look(v: HTMLVideoElement, W: number, H: number, calib: Calibration, horizon: Horizon | null, now: number): Promise<Detection[]> {
+    if (!detectorReady()) return [];
+    const slope = horizon ? horizon.slope : 0;
+    const view: View = { W, H, calib, slope };
+    if (!this.nightVision.measure(v, view, now)) return detect(v);
+    const pairs = this.nightVision.look(v, view, now);
+    return mergeNight(await detect(v), pairs);
   }
 
   /** What auto-calibration learned on this trip (null in manual or demo mode). */
@@ -324,8 +339,8 @@ export class DriveEngine {
     const hasLead = this.distS !== null;
     const gap = moving && hasLead ? this.distS! / speed! : null;
 
-    // Auto-calibration: only when clearly moving, with a measured horizon.
-    if (lead && horizon && kmh !== null && kmh >= 20) {
+    // Auto-calibration: only when clearly moving, with a measured horizon and visible wheels.
+    if (lead && !lead.lights && horizon && kmh !== null && kmh >= 20) {
       this.auto.add(lead, W, H, horizonAt(horizon, lead.x + lead.w / 2, W), now);
     }
 
@@ -366,7 +381,7 @@ export class DriveEngine {
     const r = this.auto.result;
     const calibProgress = learning && !r.converged ? r.progress : null;
     const roll = horizon ? horizon.roll : null;
-    this.emit({ speedKmh: kmh, distance: this.distS, gap, hasLead, zone: z, mood, message, fps, calibProgress, roll });
+    this.emit({ speedKmh: kmh, distance: this.distS, gap, hasLead, zone: z, mood, message, fps, calibProgress, roll, night: this.nightVision.night });
   }
 
   private updateZone(target: DriveZone, now: number): void {

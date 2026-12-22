@@ -112,6 +112,8 @@ export const fr = {
     autoCalibHint: 'Pollen mesure la hauteur du téléphone et ta voie en suivant les voitures',
     autoCalib: (pct: string) => `Réglage auto ${pct} %`,
     tilted: 'Téléphone penché',
+    night: 'Nuit',
+    nightHint: 'Il fait nuit : Pollen repère aussi la voiture de devant à ses feux arrière',
     demo: 'Démo',
     fps: (n: string) => `${n} img/s`,
     scenarios: 'Scénario de démo',

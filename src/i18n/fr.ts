@@ -188,6 +188,15 @@ export const fr = {
     mainCamera: (label: string) => `Caméra principale choisie${label ? ` (${label})` : ''}.`,
     defaultCamera: 'Caméra arrière par défaut : vérifie que ce n’est pas l’ultra grand-angle.',
     openingCamera: 'Ouverture de la caméra…',
+    focusPending: 'Réglage de la mise au point…',
+    focusLocked: 'Mise au point verrouillée sur la route.',
+    focusAimed: 'Mise au point automatique, visée sur la route.',
+    focusUnsupported:
+      'Ce téléphone ne laisse pas régler la mise au point : cadre le moins possible de tableau de bord.',
+    dash: 'Tableau de bord visible',
+    dashNone: 'non',
+    dashIgnored: 'Zone ignorée',
+    dashNote: 'Si la caméra voit le tableau de bord, monte la zone grisée jusqu’à le recouvrir : Pollen l’ignorera.',
     level: 'Téléphone bien droit.',
     tilted: (deg: string, right: boolean) =>
       `Téléphone penché de ${deg}° vers ${right ? 'la droite' : 'la gauche'} : redresse-le.`,

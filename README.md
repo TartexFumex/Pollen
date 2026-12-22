@@ -25,6 +25,7 @@ The app is available in **French and English**. It follows the browser language 
 - **Screen kept on** (Wake Lock).
 - **Local trip history** (IndexedDB).
 - **Guided setup**: automatic choice of the main camera, horizon and spirit level from the accelerometer and gyroscope, then **auto-calibration while driving** (phone height and lane center learned by following cars). A **manual setup** page is still available.
+- **Focus kept on the road** when the browser allows it, and the **dashboard ignored** if the camera sees it.
 - **Trip map** in the summary: the GPS route colored by zone, with a few towns passed through, found offline in a bundled list of French towns with more than 1,000 inhabitants (`src/data/towns-fr.json`, regenerated with `node scripts/build-towns.mjs`).
 - **Demo mode** without a camera, to try the app.
 - **French and English** interface (`src/i18n/`), bundled in the app so it works offline.
@@ -43,6 +44,11 @@ The app is available in **French and English**. It follows the browser language 
 - **Horizon**: computed from the gravity vector (`deviceorientation` / `devicemotion`) and the focal length, even when the phone is slightly tilted or in landscape.
 - **Phone height**: for a car on the road, the gap below the horizon divided by its width in the image equals height ÷ 1.8 m, whatever the distance or focal length. The median of hundreds of measurements gives the height; learning is accepted when the measurements agree (median deviation < 12 %) and come from several distances. The tests check an error below 5 % on noisy simulated data.
 - **Camera field of view**: 69° along the long side by default (24–28 mm equivalent main camera), converted for the image orientation. This is the main remaining source of uncertainty (about ±5 % on the distance); measuring with a car parked at a known distance, in manual setup, removes it.
+
+## Focus and dashboard
+
+- **Focus** (`src/lib/focus.ts`): on Chrome for Android, if the phone offers manual focus, the lens is locked far away. The lock is kept only if the road stays at least 85 % as sharp as with autofocus; otherwise the app returns to autofocus and tries again later, never while a car is being followed. Without manual focus, autofocus is aimed at a point near the horizon. Where neither exists (iPhone, some Android phones), the guided setup says so.
+- **Dashboard** (`src/lib/dashboard.ts`): in the guided setup, a slider covers the dashboard. That part of the image is cropped before detection. If the dashboard hides the wheels of the car ahead, the distance comes from its width only, and auto-calibration skips that measurement.
 
 ## Languages
 

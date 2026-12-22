@@ -81,13 +81,16 @@ export function focalPx(W: number, hfovDeg: number): number {
 }
 
 /** Two estimates: the vehicle's width in the image, and the position of its wheels below the horizon
- *  (with known phone height). They are combined when they agree. */
-export function estimateDistance(d: Detection, W: number, H: number, c: Calibration): number {
+ *  (with known phone height). They are combined when they agree.
+ *  `bottom` is the lowest visible row of the road: the image edge, or the top of the dashboard. */
+export function estimateDistance(d: Detection, W: number, H: number, c: Calibration, bottom = H): number {
   const f = focalPx(W, c.hfov);
   const cut = d.x < 2 || d.x + d.w > W - 2; // cut off by the edge: width unreliable
   const byWidth = (f * (WIDTHS[d.cls] ?? 1.8)) / d.w;
   const below = d.y + d.h - c.horizon * H;
   const byGround = below > 4 ? (f * c.height) / below : null;
+  // Wheels hidden: the ground estimate is too long. Both are if the side is cut off too: keep the shorter one.
+  if (d.y + d.h > bottom - 2) return cut && byGround !== null ? Math.min(byWidth, byGround) : byWidth;
   if (byGround !== null) {
     if (cut) return byGround;
     const r = byGround / byWidth;

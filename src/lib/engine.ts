@@ -3,6 +3,8 @@
 import { detect, detectorReady, estimateDistance, focalPx, loadDetector, pickLead, type Detection } from './detector';
 import { AutoCalibrator, blendLearned, type LearnedCalib } from './autocalib';
 import { horizontalFov, openMainCamera } from './camera';
+import { roadBottom, RoadCrop } from './dashboard';
+import { FocusKeeper, roadPoint, roadSharpness } from './focus';
 import { horizonAt, horizonFromDown, screenAngle, TiltSensor, type Horizon } from './sensors';
 import { RouteRecorder, zoneCode } from './route';
 import type { Calibration, Settings, Trip, Zone } from './types';
@@ -56,6 +58,10 @@ export class DriveEngine {
   private tilt = new TiltSensor();
   private auto = new AutoCalibrator();
   private route = new RouteRecorder();
+  private crop = new RoadCrop();
+  private focus: FocusKeeper | null = null;
+  /** Horizon of the last frame, as a fraction of the height. */
+  private horizonFrac: number;
   private muted = false;
 
   private speedMs: number | null = null;
@@ -80,6 +86,7 @@ export class DriveEngine {
     this.settings = settings;
     this.els = els;
     this.onUpdate = onUpdate;
+    this.horizonFrac = settings.calib.horizon;
     this.mode = settings.demo ? 'demo' : 'camera';
     this.trip = {
       start: Date.now(),
@@ -181,9 +188,19 @@ export class DriveEngine {
     v.muted = true;
     v.playsInline = true;
     await v.play();
+    const point = () => roadPoint(this.horizonFrac, this.settings.dashTop);
+    this.focus = new FocusKeeper({
+      track: this.stream.getVideoTracks()[0],
+      point,
+      measure: roadSharpness(v, point),
+      busy: () => this.distS !== null,
+    });
+    void this.focus.start();
   }
 
   private stopCamera(): void {
+    this.focus?.stop();
+    this.focus = null;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     this.els.video.srcObject = null;
@@ -248,8 +265,9 @@ export class DriveEngine {
           W = v.videoWidth;
           H = v.videoHeight;
           ({ calib, horizon } = this.liveCalib(W, H));
+          this.horizonFrac = calib.horizon;
           try {
-            dets = detectorReady() ? await detect(v) : [];
+            dets = detectorReady() ? await detect(this.crop.take(v, roadBottom(H, this.settings.dashTop))) : [];
           } catch {
             dets = [];
           }
@@ -305,12 +323,13 @@ export class DriveEngine {
     const dt = Math.min(1, (now - this.lastTick) / 1000);
     this.lastTick = now;
 
+    const bottom = this.mode === 'camera' ? roadBottom(H, this.settings.dashTop) : H;
     const lead = pickLead(dets, W, H, calib.lane);
     if (lead) {
       // Horizon at the car's x position (the phone may be slightly tilted).
       const cx = lead.x + lead.w / 2;
       const c = horizon ? { ...calib, horizon: horizonAt(horizon, cx, W) / H } : calib;
-      const raw = estimateDistance(lead, W, H, c);
+      const raw = estimateDistance(lead, W, H, c, bottom);
       this.distS = this.distS === null || now - this.lastSeen > 1500 ? raw : this.distS + (raw - this.distS) * 0.35;
       this.lastSeen = now;
     } else if (now - this.lastSeen > 1200) {
@@ -326,7 +345,7 @@ export class DriveEngine {
 
     // Auto-calibration: only when clearly moving, with a measured horizon.
     if (lead && horizon && kmh !== null && kmh >= 20) {
-      this.auto.add(lead, W, H, horizonAt(horizon, lead.x + lead.w / 2, W), now);
+      this.auto.add(lead, W, bottom, horizonAt(horizon, lead.x + lead.w / 2, W), now);
     }
 
     let target: DriveZone;

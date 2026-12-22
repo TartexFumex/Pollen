@@ -28,6 +28,8 @@ export interface Settings {
   /** "auto": horizon from the sensors, height and lane learned while driving. "manuel" (manual): values from `calib`. */
   calibMode: 'auto' | 'manuel';
   calib: Calibration;
+  /** Top of the dashboard, as a fraction of the image height (1 = not visible). Everything below is ignored. */
+  dashTop: number;
   /** Values learned by auto-calibration, with the accumulated weight (number of measurements). */
   learned: { height: number | null; lane: number | null; weight: number };
 }

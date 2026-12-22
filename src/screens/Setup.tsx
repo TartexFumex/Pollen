@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { horizontalFov, openMainCamera } from '../lib/camera';
+import { minDashTop } from '../lib/dashboard';
 import { focalPx } from '../lib/detector';
 import { fitCanvas } from '../lib/engine';
+import { FocusKeeper, roadPoint, roadSharpness, type FocusState } from '../lib/focus';
 import { fmt0 } from '../lib/format';
 import { horizonFromDown, motionNeedsPermission, requestMotionPermission, screenAngle, TiltSensor, type Horizon } from '../lib/sensors';
 import type { Settings } from '../lib/types';
@@ -13,6 +15,8 @@ interface Props {
   doneLabel: string;
   /** End of setup, with the measured horizon (fraction of the height) if known. */
   onDone: (horizon: number | null) => void;
+  /** Top of the dashboard in the image (fraction of the height, 1 = not visible). */
+  onDashTop: (v: number) => void;
   onManual: () => void;
   onCancel: () => void;
 }
@@ -24,21 +28,28 @@ interface Check {
   text: string;
 }
 
-export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props) {
+export function Setup({ settings, doneLabel, onDone, onDashTop, onManual, onCancel }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tiltRef = useRef(new TiltSensor());
   const [cam, setCam] = useState<{ label: string; main: boolean } | 'error' | null>(null);
+  const [focus, setFocus] = useState<FocusState>('pending');
   const [ratio, setRatio] = useState('9 / 16');
   const [pose, setPose] = useState<{ h: Horizon; H: number } | null>(null);
   const [needPerm, setNeedPerm] = useState(motionNeedsPermission);
   const [stableSince, setStableSince] = useState<number | null>(null);
   const [now, setNow] = useState(0);
 
+  // Latest framing, read by the focus control.
+  const horizon = pose ? pose.h.y0 / pose.H : settings.calib.horizon;
+  const framing = useRef({ horizon, dashTop: settings.dashTop });
+  framing.current = { horizon, dashTop: settings.dashTop };
+
   // Main camera
   useEffect(() => {
     if (settings.demo) return;
     let stream: MediaStream | null = null;
+    let keeper: FocusKeeper | null = null;
     let cancelled = false;
     openMainCamera()
       .then(async (c) => {
@@ -51,11 +62,16 @@ export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props
         v.srcObject = stream;
         v.onloadedmetadata = () => setRatio(`${v.videoWidth} / ${v.videoHeight}`);
         await v.play();
+        if (cancelled) return;
         setCam({ label: c.label, main: c.main });
+        const point = () => roadPoint(framing.current.horizon, framing.current.dashTop);
+        keeper = new FocusKeeper({ track: stream.getVideoTracks()[0], point, measure: roadSharpness(v, point), onState: setFocus });
+        void keeper.start();
       })
       .catch(() => !cancelled && setCam('error'));
     return () => {
       cancelled = true;
+      keeper?.stop();
       stream?.getTracks().forEach((t) => t.stop());
     };
   }, [settings.demo]);
@@ -117,6 +133,20 @@ export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props
     checks.push({ status: 'todo', text: t.setup.openingCamera });
   }
 
+  if (!settings.demo && cam && cam !== 'error') {
+    checks.push(
+      focus === 'locked'
+        ? { status: 'ok', text: t.setup.focusLocked }
+        : focus === 'aimed'
+          ? { status: 'ok', text: t.setup.focusAimed }
+          : focus === 'unsupported'
+            ? { status: 'warn', text: t.setup.focusUnsupported }
+            : { status: 'todo', text: t.setup.focusPending },
+    );
+  }
+
+  const dashMin = minDashTop(horizon);
+
   let levelOk = false;
   if (pose) {
     const roll = pose.h.roll;
@@ -166,6 +196,11 @@ export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props
         <div className="setup-view" style={{ aspectRatio: ratio }}>
           <video ref={videoRef} muted playsInline />
           <canvas ref={canvasRef} />
+          {settings.dashTop < 1 && (
+            <div className="dash-mask" style={{ top: `${settings.dashTop * 100}%` }}>
+              <span>{t.setup.dashIgnored}</span>
+            </div>
+          )}
           {pose && (
             <div className="level" aria-hidden="true">
               <span
@@ -175,6 +210,24 @@ export function Setup({ settings, doneLabel, onDone, onManual, onCancel }: Props
             </div>
           )}
         </div>
+
+        {!settings.demo && (
+          <div className="card field">
+            <label htmlFor="dash-hidden">
+              {t.setup.dash} <output>{settings.dashTop < 1 ? t.common.pct(fmt0((1 - settings.dashTop) * 100)) : t.setup.dashNone}</output>
+            </label>
+            <input
+              id="dash-hidden"
+              type="range"
+              min={0}
+              max={Math.max(Math.round((1 - dashMin) * 100), Math.round((1 - settings.dashTop) * 100))}
+              step={1}
+              value={Math.round((1 - settings.dashTop) * 100)}
+              onChange={(e) => onDashTop(1 - +e.target.value / 100)}
+            />
+            <p className="note">{t.setup.dashNote}</p>
+          </div>
+        )}
 
         <ul className="checks" aria-live="polite">
           {checks.map((c) => (

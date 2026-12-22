@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: Settings = {
   calibrated: false,
   calibMode: 'auto',
   calib: { hfov: DEFAULT_LONG_FOV, height: 1.25, horizon: 0.45, lane: 0.5 },
+  dashTop: 1,
   learned: { height: null, lane: null, weight: 0 },
 };
 

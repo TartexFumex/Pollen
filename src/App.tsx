@@ -178,6 +178,7 @@ export function App() {
           settings={settings}
           doneLabel={calibThenDrive ? t.app.setupDoneDrive : t.common.save}
           onDone={doneSetup}
+          onDashTop={(dashTop) => updateSettings({ ...settings, dashTop })}
           onManual={() => {
             setManualBack('setup');
             setScreen('calib');

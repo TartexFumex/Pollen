@@ -44,7 +44,7 @@ export class AutoCalibrator {
 
   /**
    * Adds the car ahead. `horizonY` is the horizon (px) at the car's x coordinate,
-   * given by the tilt sensors. Only call while driving (at least 20 km/h).
+   * given by the tilt sensors. `H` is the lowest visible row of the road (image edge or dashboard). Only call while driving (at least 20 km/h).
    */
   add(d: Detection, W: number, H: number, horizonY: number, t: number): boolean {
     if (d.cls !== 'car') return false;

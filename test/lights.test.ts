@@ -101,6 +101,11 @@ describe('tail lights', () => {
     expect(distance(night([...car(20), ...signals]))).toBeNull();
   });
 
+  it('does not look at the dashboard', () => {
+    const r = lightRegion({ ...VIEW, bottom: 400 });
+    expect(r.y + r.h).toBe(400);
+  });
+
   it('ignores red spots that do not stand out from a red scene', () => {
     expect(distance(night(car(20), VIEW, [230, 180, 60]))).toBeNull();
   });

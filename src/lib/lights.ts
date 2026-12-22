@@ -46,6 +46,8 @@ export interface View {
   H: number;
   calib: Calibration;
   slope: number;
+  /** Lowest row (px) that shows the road: below is the dashboard and its red warning lights. */
+  bottom?: number;
 }
 
 /* ---------- Day or night ---------- */
@@ -235,7 +237,7 @@ export function findLightPairs(p: Patch, v: View): LightPair[] {
 }
 
 /** Part of the image where the tail lights of a car in our lane can be. */
-export function lightRegion({ W, H, calib }: View): { x: number; y: number; w: number; h: number } {
+export function lightRegion({ W, H, calib, bottom = H }: View): { x: number; y: number; w: number; h: number } {
   const f = focalPx(W, calib.hfov);
   const cx = calib.lane * W;
   const cy = calib.horizon * H;
@@ -245,7 +247,7 @@ export function lightRegion({ W, H, calib }: View): { x: number; y: number; w: n
     x,
     y,
     w: Math.max(0, Math.min(W, Math.round(cx + 0.32 * f)) - x),
-    h: Math.max(0, Math.min(H, Math.round(cy + 0.3 * f)) - y),
+    h: Math.max(0, Math.min(bottom, Math.round(cy + 0.3 * f)) - y),
   };
 }
 

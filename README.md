@@ -26,6 +26,7 @@ The app is available in **French and English**. It follows the browser language 
 - **Screen kept on** (Wake Lock).
 - **Local trip history** (IndexedDB).
 - **Guided setup**: automatic choice of the main camera, horizon and spirit level from the accelerometer and gyroscope, then **auto-calibration while driving** (phone height and lane center learned by following cars). A **manual setup** page is still available.
+- **Focus kept on the road** when the browser allows it, and the **dashboard ignored** if the camera sees it.
 - **Trip map** in the summary: the GPS route colored by zone, with a few towns passed through, found offline in a bundled list of French towns with more than 1,000 inhabitants (`src/data/towns-fr.json`, regenerated with `node scripts/build-towns.mjs`).
 - **Demo mode** without a camera, to try the app.
 - **French and English** interface (`src/i18n/`), bundled in the app so it works offline.
@@ -55,6 +56,11 @@ At night the body of the car disappears and COCO-SSD often misses it. `src/lib/l
 - **Confirmation**: a pair must be followed for 0.6 s (1.2 s when closer than 15 m) before it counts. When COCO-SSD sees the vehicle too, its box is used.
 
 Limits: a vehicle with a single light (motorcycle, broken lamp) is not found this way, a truck or van with wider-set lights looks closer than it is, and beyond about 50 m the lights blur together.
+
+## Focus and dashboard
+
+- **Focus** (`src/lib/focus.ts`): on Chrome for Android, if the phone offers manual focus, the lens is locked far away. The lock is kept only if the road stays at least 85 % as sharp as with autofocus; otherwise the app returns to autofocus and tries again later, never while a car is being followed. Without manual focus, autofocus is aimed at a point near the horizon. Where neither exists (iPhone, some Android phones), the guided setup says so.
+- **Dashboard** (`src/lib/dashboard.ts`): in the guided setup, a slider covers the dashboard. That part of the image is cropped before detection. If the dashboard hides the wheels of the car ahead, the distance comes from its width only, and auto-calibration skips that measurement.
 
 ## Languages
 

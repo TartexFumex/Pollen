@@ -102,6 +102,11 @@ export function Drive({ settings, offlineReady, onStop }: Props) {
                 {t.drive.autoCalib(fmt0(v.calibProgress * 100))}
               </span>
             )}
+            {v?.night && (
+              <span className="chip" title={t.drive.nightHint}>
+                {t.drive.night}
+              </span>
+            )}
             {v?.roll != null && Math.abs(v.roll) > 5 && <span className="chip chip-warn">{t.drive.tilted}</span>}
             <span className="chip">{demo ? t.drive.demo : t.drive.fps(fmt0(v?.fps ?? 0))}</span>
           </div>

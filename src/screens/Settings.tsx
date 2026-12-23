@@ -136,7 +136,7 @@ export function SettingsScreen({ settings, onChange, onCalibrate, onManual, onCl
         <div className="card field">
           <span className="lbl">{t.settings.about}</span>
           <p className="note">{t.common.disclaimer}</p>
-          <p className="note">Pollen v0.1</p>
+          <p className="note">Pollen v{__APP_VERSION__}</p>
         </div>
       </div>
     </section>

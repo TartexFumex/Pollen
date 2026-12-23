@@ -2,10 +2,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json';
 
 // Published on GitHub Pages: https://tartexfumex.github.io/Pollen/
 export default defineConfig({
   base: '/Pollen/',
+  // package.json is the only place where the version is written; Settings displays it.
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   build: { chunkSizeWarningLimit: 1500 },
   plugins: [
     react(),

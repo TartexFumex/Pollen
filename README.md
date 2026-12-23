@@ -89,6 +89,8 @@ npm test          # unit tests (Vitest)
 npm run test:e2e  # end-to-end tests (Playwright, mobile and desktop)
 ```
 
+The version shown at the bottom of Settings comes from `package.json`. Bump it with `npm version <x.y.z> --no-git-tag-version`.
+
 Before the first `npm run test:e2e`, install the browser: `npx playwright install chromium`.
 The unit tests (`test/`) cover the distance computation, picking the car ahead, tail lights at night, calibration, the demo-mode simulation, formats, languages and storage. The end-to-end tests (`e2e/`) play a full trip in demo mode in a real browser, in French and in English.
 

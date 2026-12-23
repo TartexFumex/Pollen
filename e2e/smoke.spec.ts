@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import pkg from '../package.json' with { type: 'json' };
 
 /** No detection model download during tests. */
 async function blockModel(page: Page) {
@@ -91,6 +92,12 @@ test('demo trip: red zone, summary, then history', async ({ page }) => {
   await page.getByRole('button', { name: 'Effacer', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Historique effacé.' })).toBeVisible();
   await expect(page.getByText(/0 trajet enregistré/)).toBeVisible();
+});
+
+test('Settings shows the version from package.json', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await expect(page.getByText(`Pollen v${pkg.version}`, { exact: true })).toBeVisible();
 });
 
 test('without calibration or demo mode, Start opens the guided setup first', async ({ page }) => {
